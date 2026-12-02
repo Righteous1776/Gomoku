@@ -1,0 +1,13 @@
+{
+  "product": "Gomoku",
+  "display_name": "ECLIPSE 3.1 Astra",
+  "bundle_id": "studio.zeo.gomoku",
+  "marketing_version": "3.1.0",
+  "build_number": "310",
+  "min_ios": "17.0",
+  "engine": "eclipse_cpp_prototype (Engine/)",
+  "model": "astra-3.1-600trees-25f",
+  "model_role": "leaf-evaluation (experimental)",
+  "signing": "NOT AUTHORIZED — unsigned build only",
+  "release_channel": "branch only, do not merge main"
+}
