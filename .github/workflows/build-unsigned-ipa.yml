@@ -1,0 +1,55 @@
+name: eclipse-3.1-astra-unsigned-ipa
+
+# 只做未签名 IPA：不接触证书、不发布、不上传 App Store。
+# 触发条件是手动 dispatch，避免任何自动发版。
+on:
+  workflow_dispatch:
+    inputs:
+      marketing_version:
+        description: "MARKETING_VERSION"
+        required: false
+        default: "3.1.0"
+      build_number:
+        description: "CURRENT_PROJECT_VERSION"
+        required: false
+        default: "310"
+
+jobs:
+  unsigned-ipa:
+    runs-on: macos-14
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install XcodeGen
+        run: brew install xcodegen
+
+      - name: Stamp version
+        run: |
+          /usr/bin/sed -i '' -E "s/MARKETING_VERSION: '[^']*'/MARKETING_VERSION: '${{ inputs.marketing_version }}'/" project.yml
+          /usr/bin/sed -i '' -E "s/CURRENT_PROJECT_VERSION: '[^']*'/CURRENT_PROJECT_VERSION: '${{ inputs.build_number }}'/" project.yml
+          grep -E "MARKETING_VERSION|CURRENT_PROJECT_VERSION" project.yml
+
+      - name: Generate project
+        run: xcodegen generate
+
+      - name: Archive without signing
+        run: |
+          xcodebuild -project Gomoku.xcodeproj \
+            -scheme Gomoku \
+            -configuration Release \
+            -sdk iphoneos \
+            -archivePath build/Gomoku.xcarchive \
+            CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO CODE_SIGN_IDENTITY="" \
+            archive
+
+      - name: Package unsigned ipa
+        run: |
+          mkdir -p build/Payload
+          cp -R build/Gomoku.xcarchive/Products/Applications/Gomoku.app build/Payload/
+          cd build && zip -qry ECLIPSE-3.1-Astra-unsigned.ipa Payload
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ECLIPSE-3.1-Astra-unsigned-ipa
+          path: build/ECLIPSE-3.1-Astra-unsigned.ipa
+          if-no-files-found: error
