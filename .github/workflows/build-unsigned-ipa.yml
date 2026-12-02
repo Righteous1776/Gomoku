@@ -21,7 +21,7 @@ concurrency:
 
 jobs:
   unsigned-ipa:
-    runs-on: macos-14
+    runs-on: macos-15
     timeout-minutes: 40
     steps:
       - uses: actions/checkout@v4
@@ -46,6 +46,7 @@ jobs:
             -scheme Gomoku \
             -configuration Release \
             -sdk iphoneos \
+            -destination 'generic/platform=iOS' \
             -archivePath build/Gomoku.xcarchive \
             CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO CODE_SIGN_IDENTITY="" \
             archive | tee build-xcodebuild.log | tail -n 80
