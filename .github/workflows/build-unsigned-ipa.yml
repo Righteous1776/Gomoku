@@ -21,8 +21,14 @@ concurrency:
 
 jobs:
   unsigned-ipa:
-    runs-on: macos-13  # x64：arm64 运行器当前容量紧张
-    timeout-minutes: 40
+    # 多标签撒网：哪个托管池有空闲就在哪个上面出包，先到先得。
+    strategy:
+      fail-fast: false
+      max-parallel: 4
+      matrix:
+        os: [macos-13, macos-14, macos-15, macos-15-intel]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 25
     steps:
       - uses: actions/checkout@v4
 
@@ -67,7 +73,7 @@ jobs:
 
       - uses: actions/upload-artifact@v4
         with:
-          name: ECLIPSE-3.1-Astra-unsigned-ipa
+          name: ECLIPSE-3.1-Astra-unsigned-ipa-${{ matrix.os }}
           path: |
             build/ECLIPSE-3.1-Astra-unsigned.ipa
             build/ECLIPSE-3.1-Astra-unsigned.ipa.sha256
