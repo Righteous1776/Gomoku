@@ -21,7 +21,7 @@ concurrency:
 
 jobs:
   unsigned-ipa:
-    runs-on: macos-15
+    runs-on: macos-13  # x64：arm64 运行器当前容量紧张
     timeout-minutes: 40
     steps:
       - uses: actions/checkout@v4
