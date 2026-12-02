@@ -15,10 +15,6 @@ on:
       - "ECLIPSE-3.1-Astra/**"
   workflow_dispatch:
 
-concurrency:
-  group: eclipse-3.1-astra-ipa
-  cancel-in-progress: false
-
 jobs:
   unsigned-ipa:
     # 多标签撒网：哪个托管池有空闲就在哪个上面出包，先到先得。
