@@ -57,5 +57,20 @@
   "notes": [
     "前代 Astra 仅作根节点排序器；本代首次作为叶子评估",
     "未通过门禁，不得作为生产权重发布"
-  ]
+  ],
+  "production_binding": {
+    "verified": false,
+    "reason": "The 3.1 value model is not wired into project.yml, Engine/src/search.cpp, or the C ABI. The shipped engine remains on the V9 root-ranker/handwritten leaf-evaluation path."
+  },
+  "production_promotion": {
+    "authorized": false,
+    "status": "BLOCKED",
+    "required_gates": {
+      "holdout_auc": 0.75,
+      "arena_score": 0.6,
+      "arena_games": 200,
+      "runtime_binding_verified": true,
+      "owner_authorized": true
+    }
+  }
 }
