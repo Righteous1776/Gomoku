@@ -1,10 +1,7 @@
-name: eclipse-3.1-astra-unsigned-ipa
+name: eclipse-3.1-astra-promotion-gate
 
-# 只做未签名 IPA：不接触证书、不发布、不上传 App Store。
-# push 触发是为了绕开"workflow_dispatch 只认默认分支"的限制：
-# 分支上的 push 会用分支上的工作流文件跑，不需要改动 main。
 on:
-  push:
+  pull_request:
     branches:
       - release/eclipse-3.1-astra
     paths:
@@ -12,66 +9,57 @@ on:
       - ".github/workflows/build-unsigned-ipa.yml"
       - "Apps/**"
       - "Engine/**"
+      - "Scripts/**"
+      - "Training/tests/**"
+      - "ECLIPSE-3.1-Astra/**"
+  push:
+    branches:
+      - release/eclipse-3.1-astra
+      - fix/eclipse-3.1-release-gate-20261203
+    paths:
+      - "project.yml"
+      - ".github/workflows/build-unsigned-ipa.yml"
+      - "Apps/**"
+      - "Engine/**"
+      - "Scripts/**"
+      - "Training/tests/**"
       - "ECLIPSE-3.1-Astra/**"
   workflow_dispatch:
+    inputs:
+      owner_approved_promotion:
+        description: "Owner explicitly approves promotion after all independent gates pass"
+        required: true
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
 
 jobs:
-  unsigned-ipa:
-    # 多标签撒网：哪个托管池有空闲就在哪个上面出包，先到先得。
-    strategy:
-      fail-fast: false
-      max-parallel: 4
-      matrix:
-        os: [macos-26, macos-26-intel, macos-15, macos-15-intel]
-    runs-on: ${{ matrix.os }}
-    timeout-minutes: 25
+  promotion-gate:
+    name: Validate model promotion evidence
+    runs-on: ubuntu-latest
+    outputs:
+      promotion_ready: ${{ steps.gate.outputs.promotion_ready }}
+      promotion_status: ${{ steps.gate.outputs.promotion_status }}
     steps:
       - uses: actions/checkout@v4
 
-      - name: Toolchain report
+      - name: Run fail-closed promotion gate unit tests
+        run: python3 -m unittest discover -s Training/tests -p 'test_astra31_promotion_gate.py' -v
+
+      - name: Evaluate promotion gates (fail closed)
+        id: gate
+        env:
+          OWNER_APPROVED_PROMOTION: ${{ github.event_name == 'workflow_dispatch' && inputs.owner_approved_promotion == true }}
         run: |
-          xcodebuild -version
-          xcrun --sdk iphoneos --show-sdk-version || true
+          python3 Scripts/check_astra31_promotion.py \
+            --owner-approved "$OWNER_APPROVED_PROMOTION" \
+            --github-output "$GITHUB_OUTPUT"
 
-      - name: Install XcodeGen
-        run: brew install xcodegen
-
-      - name: Generate project
+      - name: Report promotion blockers
+        if: steps.gate.outputs.promotion_ready != 'true'
         run: |
-          xcodegen generate
-          grep -E "MARKETING_VERSION|CURRENT_PROJECT_VERSION" project.yml
+          echo "ECLIPSE 3.1 remains RESEARCH ONLY."
+          echo "No 3.1 IPA job exists on this research branch. Review the failed checks above."
 
-      - name: Archive without signing
-        run: |
-          set -o pipefail
-          xcodebuild -project Gomoku.xcodeproj \
-            -scheme Gomoku \
-            -configuration Release \
-            -sdk iphoneos \
-            -destination 'generic/platform=iOS' \
-            -archivePath build/Gomoku.xcarchive \
-            CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO CODE_SIGN_IDENTITY="" \
-            archive | tee build-xcodebuild.log | tail -n 80
-
-      - name: Verify archive products
-        run: |
-          ls -la build/Gomoku.xcarchive/Products/Applications/
-          /usr/libexec/PlistBuddy -c "Print :CFBundleShortVersionString" build/Gomoku.xcarchive/Products/Applications/Gomoku.app/Info.plist
-          /usr/libexec/PlistBuddy -c "Print :CFBundleVersion" build/Gomoku.xcarchive/Products/Applications/Gomoku.app/Info.plist
-
-      - name: Package unsigned ipa
-        run: |
-          mkdir -p build/Payload
-          cp -R build/Gomoku.xcarchive/Products/Applications/Gomoku.app build/Payload/
-          cd build
-          zip -qry ECLIPSE-3.1-Astra-unsigned.ipa Payload
-          shasum -a 256 ECLIPSE-3.1-Astra-unsigned.ipa | tee ECLIPSE-3.1-Astra-unsigned.ipa.sha256
-
-      - uses: actions/upload-artifact@v4
-        with:
-          name: ECLIPSE-3.1-Astra-unsigned-ipa-${{ matrix.os }}
-          path: |
-            build/ECLIPSE-3.1-Astra-unsigned.ipa
-            build/ECLIPSE-3.1-Astra-unsigned.ipa.sha256
-          if-no-files-found: error
-          retention-days: 14
