@@ -45,6 +45,9 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
+      - name: Run fail-closed promotion gate unit tests
+        run: python3 -m unittest discover -s Training/tests -p 'test_astra31_promotion_gate.py' -v
+
       - name: Evaluate promotion gates (fail closed)
         id: gate
         env:
