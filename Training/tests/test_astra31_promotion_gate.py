@@ -37,12 +37,12 @@ class Astra31PromotionGateTests(unittest.TestCase):
             json.dumps(self.manifest), encoding="utf-8"
         )
         (self.root / "project.yml").write_text(
-            'sources:\\n  - path: ECLIPSE-3.1-Astra\\n', encoding="utf-8"
+            'sources:\n  - path: ECLIPSE-3.1-Astra\n', encoding="utf-8"
         )
         engine_dir = self.root / "Engine" / "src"
         engine_dir.mkdir(parents=True)
         (engine_dir / "search.cpp").write_text(
-            '#include "value_eval.hpp"\\nint score = value_eval(board, side);',
+            '#include "value_eval.hpp"\nint score = value_eval(board, side);',
             encoding="utf-8"
         )
         (engine_dir / "eclipse_c_api.cpp").write_text(
