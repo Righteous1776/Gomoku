@@ -142,8 +142,8 @@ def main() -> int:
     print(json.dumps(result, ensure_ascii=False, indent=2))
     if args.github_output:
         with args.github_output.open("a", encoding="utf-8") as output:
-            output.write(f"promotion_ready={'true' if result['promotion_ready'] else 'false'}\\n")
-            output.write(f"promotion_status={result['status']}\\n")
+            output.write(f"promotion_ready={'true' if result['promotion_ready'] else 'false'}\n")
+            output.write(f"promotion_status={result['status']}\n")
     # A BLOCKED result is an expected, successful gate evaluation. The
     # downstream IPA job is skipped by its promotion_ready output.
     return 0
