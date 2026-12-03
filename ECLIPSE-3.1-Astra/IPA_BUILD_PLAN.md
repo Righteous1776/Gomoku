@@ -1,76 +1,35 @@
-# ECLIPSE 3.1 Astra — IPA 构建方案
+# ECLIPSE 3.1 Astra — IPA 构建与晋级门禁
 
-当前状态：**方案已落地，未执行签名构建。** 原因有两个，都是硬约束：
+当前状态：**BLOCKED / RESEARCH ONLY。当前不生成 ECLIPSE 3.1 IPA。**
 
-1. 本机执行环境是 Linux（无 Xcode / 无 Swift 工具链），本地无法产出 IPA。
-2. 仓库治理要求：**未经明确授权不得签名 IPA、不得改 main、不得发版。** 本方案只做未签名包（unsigned），签名步骤单列为待授权项。
+截至 2026-12-03，Gomoku App 仍是 **2.0.0 / Build 200**。ECLIPSE 3.1 是独立模型研究代际；模型文件尚未接入实际搜索路径，且现有 AUC 与对局成绩低于项目门槛。仅把应用 MARKETING_VERSION 改成 3.1.0 会制造“应用已经使用 3.1 Astra”的错误暗示，因此该分支已恢复 project.yml 的 2.0.0 / 200。
 
-## 一、版本变更点（相对 2.0.0 / Build 200）
+## 当前阻断项
 
-| 项 | 2.0.0 | 3.1.0 Astra |
-|---|---|---|
-| `MARKETING_VERSION` | 2.0.0 | **3.1.0** |
-| `CURRENT_PROJECT_VERSION` | 200 | **310** |
-| Bundle ID | studio.zeo.gomoku | 不变 |
-| 最低 iOS | 17.0 | 不变 |
-| 模型 | Astra V9 314 树（根节点排序） | **astra-3.1-600trees-25f（叶子评估，实验）** |
+| 门禁 | 要求 | 现有证据 | 状态 |
+|---|---:|---:|---|
+| 留出 AUC | ≥ 0.75 | 0.6687 | BLOCKED |
+| 对局得分 | ≥ 0.60 | 0.400（40 局） | BLOCKED |
+| 交换先后手配对样本 | ≥ 200 局 / 100 对 | 40 局 | BLOCKED |
+| 权重 SHA-256 | 与 MANIFEST 一致 | 由 CI 复核 | NOT VERIFIED HERE |
+| 运行时接入 | Xcode 项目、搜索调用、C ABI 与身份遥测均接通 | 当前未接入 | BLOCKED |
+| Owner 晋级授权 | 手动工作流显式授权且清单记录授权 | false | BLOCKED |
 
-改法：`project.yml` 的 `settings.base` 两个字段；`project.yml` 是 XcodeGen 的唯一真源，改完重新 `xcodegen generate`，不要手改 `.pbxproj`。
+## 工作流行为
 
-## 二、未签名构建（可在 macOS runner 上自动跑）
+权威工作流：.github/workflows/build-unsigned-ipa.yml
 
-```bash
-# 1) 生成工程
-brew install xcodegen
-xcodegen generate
+1. Ubuntu 门禁先校验 JSON 清单、真实权重 SHA-256、AUC、对局样本数、运行时源码接入和 Owner 授权。
+2. 任何检查未通过，promotion_ready=false，macOS IPA job 会被跳过，不会产出或上传 IPA。
+3. 只有全部检查通过，并在 workflow_dispatch 中显式批准且 MANIFEST 授权字段为 true，才允许进入未签名开发包构建。
+4. 即使未来产生 unsigned IPA，它也不是签名发布包，不能直接安装到普通未修改的 iPhone。
 
-# 2) 归档（关掉签名）
-xcodebuild -project Gomoku.xcodeproj \
-  -scheme Gomoku \
-  -configuration Release \
-  -sdk iphoneos \
-  -archivePath build/Gomoku.xcarchive \
-  CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO CODE_SIGN_IDENTITY="" \
-  archive
+## 晋级前必须完成
 
-# 3) 组 IPA（未签名，仅供真机越狱/重签/校验结构）
-mkdir -p build/Payload
-cp -R build/Gomoku.xcarchive/Products/Applications/Gomoku.app build/Payload/
-cd build && zip -qry ECLIPSE-3.1-Astra-unsigned.ipa Payload
-```
+- 改用更合适的搜索分值标签与 VCF/强制战术特征，重新训练并保留独立留出集。
+- 在固定引擎、规则、设备和算力预算下完成至少 100 组交换先后手配对对局，并复核战术回归。
+- 让模型真实进入 Engine 搜索评估路径，增加明确的 C ABI 选择/身份读取，并由 iOS 调用层正确选择；不得用 JSON 标签冒充实际加载。
+- 运行 C++、Python、XCTest 与模型身份/权重摘要检查。
+- 由 Owner 对模型晋级作出单独授权。
 
-产物：`ECLIPSE-3.1-Astra-unsigned.ipa`。**它不能直接装到普通 iPhone**，只能用于结构校验、重签、或给持有证书的人再签。
-
-## 三、签名（**待授权，未执行**）
-
-需要以下三件东西同时在手，且必须由你明确授权：
-
-1. Apple Developer 证书（`.p12` + 密码）或 App Store Connect API Key；
-2. 匹配 `studio.zeo.gomoku` 的 Provisioning Profile；
-3. 导出用的 `ExportOptions.plist`（method: development / ad-hoc / app-store）。
-
-授权后步骤：
-
-```bash
-xcodebuild -exportArchive \
-  -archivePath build/Gomoku.xcarchive \
-  -exportOptionsPlist ExportOptions.plist \
-  -exportPath build/export
-```
-
-## 四、验收清单（构建后必须逐项核对）
-
-| 项 | 期望 |
-|---|---|
-| `Info.plist` CFBundleShortVersionString | 3.1.0 |
-| `Info.plist` CFBundleVersion | 310 |
-| CFBundleIdentifier | studio.zeo.gomoku |
-| 架构 | arm64 |
-| 模型文件是否随包 | 若走 `.inc` 静态树则**不应**有独立模型文件；若走运行时加载则必须存在且 SHA 匹配 |
-| 首屏可启动 | 真机/模拟器至少一次冷启动 |
-
-## 五、风险提示（必须先读）
-
-- **当前 3.1 的模型没有通过门禁**（AUC 0.669 < 0.75，对局 0.400 < 0.60）。把它打进 IPA 会把棋力**降到低于 2.0.0**。若目标是可玩的 3.1，必须先解决评估器；若目标只是打通构建链路，可以先用 2.0.0 的模型 + 3.1 的版本号出未签名包。
-- 仓库里 `PACKAGE_SHA256SUMS.txt` 已过期（65 条里 22 条失配），不要用它校验构建输入。
-- 本方案不修改 main、不打 tag、不发布。
+**禁止事项：** 不将此候选伪装成生产模型；不覆盖 V9 权重；不修改 main；不签名、不打 tag、不发布。
