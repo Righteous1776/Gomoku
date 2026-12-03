@@ -53,9 +53,10 @@ class Astra31PromotionGateTests(unittest.TestCase):
     def tearDown(self):
         self.temp.cleanup()
 
-    def test_all_gates_and_owner_approval_are_required(self):
+    def test_claims_and_source_tokens_cannot_authorize_promotion(self):
         result = evaluate(self.root, owner_approved=True)
-        self.assertTrue(result["promotion_ready"], result["blockers"])
+        self.assertFalse(result["promotion_ready"])
+        self.assertEqual(result["blockers"], ["independent_promotion_evidence"])
 
     def test_current_quality_metrics_block_candidate(self):
         self.manifest["metrics"]["holdout_auc"] = 0.6687

@@ -54,7 +54,7 @@ python3 export_inc.py astra-3.1.txt value_model astra-3.1-600trees-25f.inc
 ## 集成审计（2026-12-03）
 
 **应用版本仍为 Gomoku 2.0.0 / Build 200；ECLIPSE 3.1 是模型研究代际，不是应用版本。**
-当前 project.yml 与 Engine/src/search.cpp 没有引用本目录的 3.1 权重或 value_eval.hpp，C ABI 也没有 3.1 模型选择入口。因此当前运行时仍使用 V9 生产排序模型及现有手写叶子评估；本目录权重没有被 App 加载。
+当前 project.yml 与 Engine/src/search.cpp 没有引用本目录的 3.1 权重或 value_eval.hpp，C ABI 也没有 3.1 模型选择入口。因此本目录 3.1 权重没有被 App 加载。恢复候选保留 Swift 原版、V9 Astra/Sol 及独立可选 R07-249 实验排序模型，均未被 3.1 叶子模型替代。
 
 晋级门禁实测：
 - 留出 AUC：0.6687，要求 ≥ 0.75（未通过）。
@@ -64,3 +64,6 @@ python3 export_inc.py astra-3.1.txt value_model astra-3.1-600trees-25f.inc
 - Owner 晋级授权：未提供。
 
 **因此本候选必须保持 research-only。** 自动工作流会执行权重 SHA、指标、运行时接入和授权检查；任何一项不满足都会跳过 IPA 构建。CI 显示 gate workflow 成功，只代表门禁完成检查，不代表模型通过。
+
+### 恢复候选的追加硬门禁
+清单字段、源码字符串及 dispatch 选项只能用于预检，不是独立的生产晋级证据。本分支禁止 3.1 打包；须另行实现真实运行时身份、战术与配对棋谱复核，并经 Owner 审查，才可通过单独 PR 解除硬门禁。

@@ -21,7 +21,7 @@
 
 1. Ubuntu 门禁先校验 JSON 清单、真实权重 SHA-256、AUC、对局样本数、运行时源码接入和 Owner 授权。
 2. 任何检查未通过，promotion_ready=false，macOS IPA job 会被跳过，不会产出或上传 IPA。
-3. 只有全部检查通过，并在 workflow_dispatch 中显式批准且 MANIFEST 授权字段为 true，才允许进入未签名开发包构建。
+3. 当前独立运行时与配对验证器尚未实现，新增硬阻断 independent_promotion_evidence；即使清单和 dispatch 声称通过，也不生成 3.1 IPA。必须通过独立审查的后续 PR 才能解除。
 4. 即使未来产生 unsigned IPA，它也不是签名发布包，不能直接安装到普通未修改的 iPhone。
 
 ## 晋级前必须完成

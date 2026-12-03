@@ -60,7 +60,7 @@
   ],
   "production_binding": {
     "verified": false,
-    "reason": "The 3.1 value model is not wired into project.yml, Engine/src/search.cpp, or the C ABI. The shipped engine remains on the V9 root-ranker/handwritten leaf-evaluation path."
+    "reason": "3.1 value evaluation is not wired into the app. Swift, V9 production rankers and the separately identified R07-249 experimental ranker are preserved."
   },
   "production_promotion": {
     "authorized": false,
@@ -70,7 +70,9 @@
       "arena_score": 0.6,
       "arena_games": 200,
       "runtime_binding_verified": true,
-      "owner_authorized": true
-    }
+      "owner_authorized": true,
+      "independent_promotion_evidence": true
+    },
+    "independent_verifier_available": false
   }
 }

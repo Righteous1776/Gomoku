@@ -2,8 +2,8 @@
 """Fail-closed promotion gate for the ECLIPSE 3.1 Astra research checkpoint.
 
 A successful execution means the gate was evaluated; it does NOT imply the
-candidate passed. The workflow builds an IPA only when every requirement is
-independently satisfied and the owner explicitly authorizes that dispatch.
+candidate passed. This research branch cannot authorize a production IPA. Self-reported
+metrics and source tokens are preliminary checks, not runtime evidence.
 """
 from __future__ import annotations
 
@@ -74,7 +74,7 @@ def evaluate(root: Path, owner_approved: bool = False) -> dict[str, Any]:
                actual or "MISSING", f"match MANIFEST.json SHA-256 {expected or '(missing)'}")
 
     # The research manifest cannot self-attest that the app uses this model.
-    # Both an explicit evidence flag and actual source wiring are required.
+    # These flags and source tokens are preliminary only; independent execution is mandatory.
     binding_claim = manifest.get("production_binding", {}).get("verified") is True
     project = _read(root / "project.yml")
     search_cpp = _read(root / "Engine" / "src" / "search.cpp")
@@ -107,6 +107,12 @@ def evaluate(root: Path, owner_approved: bool = False) -> dict[str, Any]:
         "explicit workflow-dispatch approval and authorized manifest record",
     )
 
+    # No independent compiled runtime/paired-replay verifier for 3.1 exists yet.
+    # Do not let a manifest boolean, source comment, or dispatch checkbox turn
+    # these preliminary checks into a release. Remove this hold only in a
+    # separately reviewed change with executable evidence.
+    record("independent_promotion_evidence", False, "NOT IMPLEMENTED",
+           "independent exact-checkpoint runtime, tactical, paired-replay and owner review")
     blockers = [item for item in checks if not item["passed"]]
     return {
         "status": "PASS" if not blockers else "BLOCKED",
@@ -119,6 +125,7 @@ def evaluate(root: Path, owner_approved: bool = False) -> dict[str, Any]:
             "arena_games_min": REQUIRED["arena_games"],
             "requires_runtime_binding": True,
             "requires_owner_authorization": True,
+            "independent_verifier_available": False,
         },
     }
 

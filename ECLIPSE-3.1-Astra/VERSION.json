@@ -6,7 +6,7 @@
   "app_marketing_version": "2.0.0",
   "app_build_number": "200",
   "min_ios": "17.0",
-  "active_engine": "ECLIPSE V9 production pipeline from Gomoku 2.0.0",
+  "active_engine": "Existing Swift runtime and V9 Astra/Sol; R07-249 separately selectable experimental ranker, not 3.1",
   "candidate_engine": "eclipse_cpp_prototype (Engine/)",
   "model": "astra-3.1-600trees-25f",
   "model_role": "experimental leaf-evaluation candidate; not compiled or loaded",
