@@ -321,6 +321,40 @@ final class NativeGomokuAppController: ObservableObject {
     /// The additive C++ live ABI samples genuine native nodes and fully
     /// completed iterations. Swift metrics remain session-gated. An idle or
     /// unverifiable native reader never inherits unrelated Swift metrics.
+    private struct PVPreviewSelection: Equatable {
+        let searchID: UUID
+        let revision: Int
+        let moves: [Int]
+        let count: Int
+    }
+    @Published private var pvPreviewSelection: PVPreviewSelection?
+
+    func pvPreviewCount(for snapshot: EclipseThinkingHUDSnapshot) -> Int {
+        let moves = snapshot.visibleTeachingPVPrefix
+        guard let selected = pvPreviewSelection,
+              selected.searchID == snapshot.searchID,
+              selected.revision == snapshot.positionRevision,
+              selected.moves == moves else { return moves.count }
+        return min(moves.count, max(0, selected.count))
+    }
+
+    func stepPVPreview(_ delta: Int, for snapshot: EclipseThinkingHUDSnapshot) {
+        let current = thinkingHUDSnapshot()
+        guard let id = current.searchID, current.searchID == snapshot.searchID,
+              current.positionRevision == snapshot.positionRevision,
+              current.visibleTeachingPVPrefix == snapshot.visibleTeachingPVPrefix,
+              !current.visibleTeachingPVPrefix.isEmpty else { return }
+        let moves = current.visibleTeachingPVPrefix
+        let count = min(moves.count, max(0, pvPreviewCount(for: current) + delta))
+        pvPreviewSelection = PVPreviewSelection(searchID: id,
+            revision: current.positionRevision, moves: moves, count: count)
+    }
+
+    func visualizationPVPreview() -> [Int] {
+        let snapshot = thinkingHUDSnapshot()
+        return Array(snapshot.visibleTeachingPVPrefix.prefix(pvPreviewCount(for: snapshot)))
+    }
+
     func thinkingHUDSnapshot(
         uptime: TimeInterval = ProcessInfo.processInfo.systemUptime
     ) -> EclipseThinkingHUDSnapshot {

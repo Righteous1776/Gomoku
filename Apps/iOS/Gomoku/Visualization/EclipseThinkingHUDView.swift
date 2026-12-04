@@ -130,6 +130,18 @@ struct EclipseThinkingHUDView: View {
                                     }.joined(separator: " → ")
                                 item("搜索主变化前缀 · D\(snapshot.nativePVDepth ?? 0)",
                                      sequence)
+                                HStack(spacing: 12) {
+                                    Button("上一步") { engine.stepPVPreview(-1, for: snapshot) }
+                                        .disabled(engine.pvPreviewCount(for: snapshot) == 0)
+                                    Text("预览 \(engine.pvPreviewCount(for: snapshot))/\(snapshot.visibleTeachingPVPrefix.count)")
+                                        .font(.caption2.monospacedDigit())
+                                    Button("下一步") { engine.stepPVPreview(1, for: snapshot) }
+                                        .disabled(engine.pvPreviewCount(for: snapshot) >= snapshot.visibleTeachingPVPrefix.count)
+                                }
+                                .font(.caption2.weight(.semibold))
+                                .foregroundColor(VeilTheme.goldBright)
+                                .buttonStyle(.plain)
+                                .accessibilityIdentifier("gomoku.thinking-hud.pv-replay")
                                 Text("仅含真实完整迭代及精确置换表应手；不足深度已截断，非强制必胜证明。")
                                     .font(.caption2)
                                     .foregroundColor(VeilTheme.secondaryText)

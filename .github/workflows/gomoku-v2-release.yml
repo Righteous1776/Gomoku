@@ -44,6 +44,8 @@ jobs:
           python3 -m unittest discover -s Training/tests -p 'test_r07_public_evidence.py' -v
           python3 -m unittest discover -s Training/tests -p 'test_eclipse_generation3_identity.py' -v
           python3 Engine/tools/verify_v9_compiled_provenance.py
+          python3 -m unittest discover -s Training/tests -p 'test_astra31_promotion_gate.py' -v
+          python3 Scripts/check_astra31_promotion.py --owner-approved false
       - name: Compile C++20 production core and run the complete CTest suite
         run: |
           set -euo pipefail

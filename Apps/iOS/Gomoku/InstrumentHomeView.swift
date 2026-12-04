@@ -663,7 +663,7 @@ struct InstrumentHomeView: View {
             },
             eclipseTeachingPVPrefix: {
                 guard engine.eclipseVisualizationEnabled else { return [] }
-                return engine.thinkingHUDSnapshot().visibleTeachingPVPrefix
+                return engine.visualizationPVPreview()
             },
             onMove: { engine.play($0) }
         )
