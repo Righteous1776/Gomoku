@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Stop unsigned Gomoku IPA packaging if app identity or icons are wrong.
 
-App release is Gomoku V3.0.0 build 300, distinct from model generation and checkpoint identity.
+App release is Gomoku V3.1.0 build 300, distinct from model generation and checkpoint identity.
 The application must contain the owner's exact committed AppIcon.
 """
 from __future__ import annotations
@@ -15,8 +15,8 @@ from zipfile import ZipFile
 EXPECTED = {
     "CFBundleIdentifier": "studio.zeo.gomoku",
     "CFBundleDisplayName": "Gomoku",
-    "CFBundleShortVersionString": "3.0.0",
-    "CFBundleVersion": "300",
+    "CFBundleShortVersionString": "3.1.0",
+    "CFBundleVersion": "310",
 }
 
 FUSION_NAME = "ECLIPSE-Astra-Fusion-F3.gmk"
@@ -69,7 +69,7 @@ def main() -> int:
                 data = plistlib.loads(z.read(prefix + "Info.plist"))
                 verify(data, names, prefix)
                 verify_fusion(z.read(prefix + FUSION_NAME))
-        print("GOMOKU_RELEASE_IDENTITY_PASS: V3.0.0 Build 300; owner AppIcon and exact Fusion F3 installed")
+        print("GOMOKU_RELEASE_IDENTITY_PASS: V3.1.0 Build 310; owner AppIcon and exact Fusion F3 installed")
         return 0
     except (OSError, ValueError, KeyError, plistlib.InvalidFileException) as e:
         print("GOMOKU_RELEASE_IDENTITY_BLOCKED:", str(e), file=sys.stderr)
