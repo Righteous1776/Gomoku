@@ -31,6 +31,8 @@ targets:
       - path: Engine/src/search.cpp
       - path: Engine/src/eclipse_c_api.cpp
       - path: Engine/include/eclipse_c_api.h
+      - path: Engine/src/fusion.cpp
+      - path: Engine/include/fusion.h
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: studio.zeo.gomoku

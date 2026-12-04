@@ -13,6 +13,7 @@ struct InstrumentHomeView: View {
     @State private var showsAdvanced = false
     @State private var showsEclipseTrace = false
     @State private var showsModelSelection = false
+    @State private var showsFusionResearch = false
     @State private var pendingModel: EclipseModelID?
     @State private var pendingCompute: EclipseComputeTier?
     @State private var matchExportURL: URL?
@@ -89,6 +90,9 @@ struct InstrumentHomeView: View {
         }
         .sheet(isPresented: $showsModelSelection) {
             modelSelectionSheet
+                .sheet(isPresented: $showsFusionResearch) {
+                    GomokuFusionResearchView()
+                }
         }
         .confirmationDialog(
             "更改算力将结束当前对局并重开",
@@ -293,6 +297,18 @@ struct InstrumentHomeView: View {
                         }
                     }
                     .padding(.bottom, 6)
+
+                    Button {
+                        showsFusionResearch = true
+                    } label: {
+                        Label("Fusion F3 · 本地权重实验", systemImage: "cpu.fill")
+                            .font(.headline)
+                            .frame(maxWidth: .infinity, alignment: .leading)
+                            .padding(12)
+                            .background(VeilTheme.subtleFill, in: RoundedRectangle(cornerRadius: 13))
+                    }
+                    .buttonStyle(.plain)
+                    .accessibilityIdentifier("gomoku.eclipse.fusion.research")
 
                     ForEach(engine.availableModels) { model in
                         Button {
