@@ -1,0 +1,3 @@
+# Gomoku V3.0.0 / Build 300 — integration candidate
+
+Owner authorized full functional integration on 2026-12-04. This branch starts at PR #73 (including #72) and incorporates PR #75 (R25/R26). Native F3, Astra R07 and legacy/V9 model identities are retained. Remaining integration PRs #74, #76 and #77 have merge conflicts and must be reconciled before final release. Historical agent branches must be checked for functional coverage. This candidate is not a completed release or chess-strength promotion. No raw owner training archives are authorized for public publication. The build gate validates real XCTest, CTest, app identity, icon, F3 SHA-256, privacy, and unsigned IPA archive integrity. Physical-device verification is separate.
