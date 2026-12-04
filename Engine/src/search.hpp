@@ -105,7 +105,7 @@ public:
                          const RankedRootsSink &ranked_roots = {},
                          const PVSink &pv = {},
                          const AdaptiveStopPolicy *adaptive = nullptr,
-                         const ExploredSink &explored = {});
+                         const ExploredSink &explored = {}, bool r24_unbounded = false);
     int best_move(const Board &root, int milliseconds);
 
 private:

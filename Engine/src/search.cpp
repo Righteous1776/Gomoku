@@ -1,4 +1,5 @@
 #include "search.hpp"
+#include "adaptive_convergence.hpp"
 #include "eclipse_trained_ordering.hpp"
 #include "eclipse_v9_research_ranker.hpp"
 #include "eclipse_r07_ranker.hpp"
@@ -414,7 +415,7 @@ SearchResult Search::analyze(const Board &root, int milliseconds,
                              const RankedRootsSink &ranked_roots,
                              const PVSink &pv,
                              const AdaptiveStopPolicy *adaptive,
-                             const ExploredSink &explored) {
+                             const ExploredSink &explored, bool r24_unbounded) {
     const auto started = Clock::now();
     nodes_ = 0;
     timed_out_ = false;
@@ -599,7 +600,7 @@ SearchResult Search::analyze(const Board &root, int milliseconds,
     }
     for (const int i : eligible) allowed_proof_root_[i] = true;
     if (forced_line_depth_ > 0 && (open_ended || max_ms >= 40)
-        && (!adaptive || !finished_forcing_starter_audit ||
+        && ((!adaptive && !r24_unbounded) || !finished_forcing_starter_audit ||
             has_forcing_four_starter)) {
         std::vector<int> pv;
         if (prove_four(side, forced_line_depth_, true, pv) && !pv.empty())
@@ -617,6 +618,7 @@ SearchResult Search::analyze(const Board &root, int milliseconds,
                                      std::min(root_width_, static_cast<int>(eligible.size())));
     // An unsafe fork response makes the position high-complexity even if
     // the model repeats a favorite move. A stable move is NOT a proof.
+    AdaptiveConvergence r24_tracker;
     int stable_completed = 0;
     int previous_move = -1;
     int previous_score = 0;
@@ -659,6 +661,11 @@ SearchResult Search::analyze(const Board &root, int milliseconds,
             if (pv) pv(completed, extract_verified_pv_prefix(
                 incumbent, side, completed));
             if (round_score >= kMate / 2) break;
+            // R24: unbounded V2 adaptive mode may end only on a fully
+            // completed, low-risk, parity-stable and separated plateau.
+            if (r24_unbounded && r24_tracker.observe({depth, incumbent,
+                    round_score, runner_up, tactical_risk}))
+                return finish(incumbent, SearchStopReason::adaptive_converged, depth);
 
             if (adaptive) {
                 // Only fully completed root rounds can affect the decision.

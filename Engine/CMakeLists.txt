@@ -36,6 +36,11 @@ if(BUILD_TESTING)
   target_link_libraries(eclipse_live_search_snapshot_v1_tests PRIVATE eclipse_core Threads::Threads)
   add_test(NAME eclipse_live_search_snapshot_v1 COMMAND eclipse_live_search_snapshot_v1_tests)
   set_tests_properties(eclipse_live_search_snapshot_v1 PROPERTIES TIMEOUT 30)
+  add_executable(eclipse_adaptive_convergence_tests tests/test_adaptive_convergence.cpp)
+  target_include_directories(eclipse_adaptive_convergence_tests PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/src)
+  target_link_libraries(eclipse_adaptive_convergence_tests PRIVATE eclipse_core Threads::Threads)
+  add_test(NAME eclipse_adaptive_convergence COMMAND eclipse_adaptive_convergence_tests)
+  set_tests_properties(eclipse_adaptive_convergence PROPERTIES TIMEOUT 30)
   # Adaptive V3 is opt-in; enforce its stop decisions without weakening
   # historical V2 trainer-policy/Swift parity semantics.
   add_executable(eclipse_adaptive_stop_v3_tests tests/test_adaptive_stop_v3.cpp)

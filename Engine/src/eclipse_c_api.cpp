@@ -434,7 +434,8 @@ static int analyze_compute_impl(
         return 0;
     // V3 is explicit opt-in for both trainer modes. A BUDGETED V3 keeps
     // its original trainer wall-time as an absolute ceiling, while using
-    // the separate stopping profile to avoid waste. Original V2 is unchanged.
+    // the separate stopping profile to avoid waste. Unbounded V2 adaptive
+    // mode uses R24 convergence without a wall-time limit.
     if (stop &&
         (stop->size_bytes != sizeof(EGAdaptiveStopConfigV3) ||
          stop->reserved != 0 || stop->reserved2 != 0 ||
@@ -524,7 +525,8 @@ static int analyze_compute_impl(
             e->r07_forest.get(), e->search_tt_cap}.analyze(
             e->board, 0, root_pointer, &chosen, &e->cancelled,
             observer, root_observer, pv_observer,
-            stop ? &adaptive : nullptr, explored_observer);
+            stop ? &adaptive : nullptr, explored_observer,
+            !stop && policy->mode == EG_COMPUTE_MODE_ADAPTIVE);
         if (found.reason == eclipse::SearchStopReason::cancelled ||
             (found.move < 0 && e->board.outcome == 0)) {
             publish_live(e, found.reason == eclipse::SearchStopReason::cancelled
