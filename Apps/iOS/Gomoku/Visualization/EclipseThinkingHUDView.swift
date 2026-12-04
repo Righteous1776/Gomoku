@@ -2,13 +2,13 @@ import SwiftUI
 import Foundation
 
 /// Stage A / Issue #50. A read-only footer INSIDE the original VeilLink
-/// runtime instrument card. No duplicate gauge, no new board overlay.
+/// runtime instrument card. The shared board renders verified live evidence.
 /// Real C++ V2 gives complete depth/nodes only AFTER the call returns;
 /// missing fields remain nil. The old decorative VISUAL STREAM is not
 /// used as a source of telemetry.
 struct EclipseThinkingHUDView: View {
     @ObservedObject var engine: NativeGomokuAppController
-    @AppStorage("gomoku.eclipse.hud.detail.v1") private var detailRaw = "compact"
+    @AppStorage("gomoku.eclipse.hud.detail.v1") private var detailRaw = "professional"
     @State private var expanded = true
     @Environment(\.scenePhase) private var scenePhase
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
@@ -142,16 +142,14 @@ struct EclipseThinkingHUDView: View {
                                     .foregroundColor(VeilTheme.secondaryText)
                             }
                             Text(snapshot.context == .formal
-                                 ? "正式对局：落子前禁止显示 AI 候选、PV 与必防点。"
+                                 ? "正式对局：展示当前搜索真实提供的候选与主变；最终落点以完成的引擎结果为准。"
                                  : snapshot.context == .teaching
                                    ? "授权教学：仅展示真实原生证据；尚无对应数据时不会生成模拟内容。"
                                    : "赛后复盘：没有可验证 PV 时不显示假设路线。")
                                 .font(.caption2)
                                 .foregroundColor(VeilTheme.secondaryText)
                                 .fixedSize(horizontal: false, vertical: true)
-                            Text(snapshot.context == .formal
-                                 ? "候选评分、热力图、PV、威胁证明：正式对局不披露未落子信息。"
-                                 : snapshot.visibleTeachingRanks.isEmpty
+                            Text(snapshot.visibleTeachingRanks.isEmpty
                                    && snapshot.visibleTeachingPVPrefix.isEmpty
                                    ? "候选评分、热力图、PV、威胁证明：本步未获得可核验的原生数据。"
                                    : "候选评分、热力图、PV：原生候选排序和合法前缀可用；原始评分、校准胜率及威胁证明未提供。")
@@ -171,6 +169,21 @@ struct EclipseThinkingHUDView: View {
                                 .foregroundColor(VeilTheme.secondaryText)
                         }
                         if level == .developer {
+                            // Model-generation 3.0 is a separate RESEARCH
+                            // lineage. Never substitute it for the runtime
+                            // model/checkpoint actually shown below.
+                            if let research = EclipseGeneration3ResearchCatalog.bundled,
+                               let checkpoint = research.preferredResearchCandidate {
+                                item("\(research.flagshipAliasName) · ECLIPSE 3.0",
+                                     "\(checkpoint.researchRevision) · \(checkpoint.trees) 树 / \(checkpoint.features) 维")
+                                item("3.0 模型状态",
+                                     snapshot.executedModel == "3.0 Astra"
+                                        ? "真实运行 · 实验适配 · 8/9 研究门禁"
+                                        : "独立研究资产 · 8/9 研究门禁")
+                                Text("已登记独立权重 SHA：\(String(checkpoint.sha256.prefix(16)))…；真实执行后端与本模型研究卡片需分别核验。")
+                                    .font(.caption2)
+                                    .foregroundColor(VeilTheme.secondaryText)
+                            }
                             if let evidence = snapshot.adaptiveEvidence {
                                 item("真实完整深度稳定轮数",
                                      String(evidence.stableCompletedRounds))

@@ -1,5 +1,12 @@
 # ECLIPSE Thinking HUD — Stage A implementation ledger
 
+> 2026-12-04 update: the historical formal-match fairness gate below has been
+> removed at the owner's request. Live formal games now show validated search
+> branches, completed-depth candidates and PV prefixes whenever the selected
+> engine supplies them. The visualization toggle defaults on; stale, illegal or
+> unsupported data remains hidden. The numbered Stage A notes record the old
+> implementation and are not the current display policy.
+
 - Requirement: [Issue #50](https://github.com/Righteous1776/Gomoku/issues/50).
 - UI reference: [PR #49](https://github.com/Righteous1776/Gomoku/pull/49) `bf31cbbc133189ca8d8adc892dc132d729452cb3`.
 - This feature branch is **separate** from model binding PR #48 and the source design PR #49. No merge or app release implied.

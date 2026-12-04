@@ -74,7 +74,7 @@ struct VeilEclipseIdentityCard: View {
         .buttonStyle(.plain)
         .accessibilityElement(children: .combine)
         .accessibilityLabel("ECLIPSE，\(VeilEclipseTierPresentation.shortName(difficultyTitle))，\(isThinking ? "正在计算" : matchFinished ? "本局已结束" : "等待对局")，查看分析状态")
-        .accessibilityHint("对局期间不显示推荐落点；完成后可以回放已发生的棋步")
+        .accessibilityHint("开启思考可视化时可查看真实搜索候选；完成后可以回放已发生的棋步")
         .accessibilityIdentifier("game.eclipse.identity")
     }
 }
@@ -306,7 +306,7 @@ struct VeilEclipseTraceSheet: View {
                         .buttonStyle(.bordered)
                     } else {
                         Text(matchFinished ? "本局的已验证走子记录暂不可用。"
-                             : "为保证公平，对局进行时不会显示棋盘推演、推荐点、对方威胁位置或主变路线。赛后才能查看实际棋步。")
+                             : "本局正在进行。开启思考可视化后，原生棋盘与 HUD 会显示引擎实际提供的分支、候选或主变；这里回放已落下的棋步。")
                             .font(.subheadline)
                             .foregroundColor(VeilTheme.secondaryText)
                             .padding(.vertical, 12)
