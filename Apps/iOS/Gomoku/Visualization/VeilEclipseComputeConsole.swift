@@ -9,6 +9,7 @@ struct VeilEclipseComputeConsole: View {
     let actualSearchStartedAt: Date?
     let liveMetrics: VeilEclipseTracePolicy.LiveMetrics?
     var compact: Bool = false
+    @AppStorage("gomoku.eclipse.thinking-animation.v1") private var animationStyle = "vivid"
 
     @ObservedObject private var appearance = VeilAppearanceController.shared
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
@@ -30,9 +31,9 @@ struct VeilEclipseComputeConsole: View {
                     .foregroundColor(active ? VeilTheme.goldBright : VeilTheme.tertiaryText)
                     .font(.system(size: compact ? 8 : 10, weight: .medium, design: .monospaced))
             }
-            if active, let startedAt = actualSearchStartedAt {
+            if active && animationStyle != "calm", let startedAt = actualSearchStartedAt {
                 TimelineView(.animation(
-                    minimumInterval: ProcessInfo.processInfo.isLowPowerModeEnabled ? 1.0 / 9.0 : 1.0 / 24.0,
+                    minimumInterval: ProcessInfo.processInfo.isLowPowerModeEnabled ? 1.0 / 12.0 : 1.0 / 30.0,
                     paused: reduceMotion
                 )) { timeline in
                     let elapsed = max(0, timeline.date.timeIntervalSince(startedAt))
@@ -64,7 +65,7 @@ struct VeilEclipseComputeConsole: View {
                     .accessibilityHidden(true)
                 }
             } else {
-                Text("vis.idle ()")
+                Text(active ? "原生搜索进行中 · 等待实际计算结果" : "vis.idle ()")
                     .font(.system(size: compact ? 8 : 10, weight: .medium, design: .monospaced))
                     .foregroundColor(VeilTheme.secondaryText)
                     .frame(maxWidth: .infinity, alignment: .leading)
@@ -90,7 +91,7 @@ struct VeilEclipseComputeConsole: View {
         }
         .padding(compact ? 8 : 12)
         .frame(maxWidth: .infinity, alignment: .leading)
-        .frame(minHeight: compact ? 55 : 166)
+        .frame(minHeight: compact || animationStyle == "calm" ? 55 : 166)
         .background(
             RoundedRectangle(cornerRadius: appearance.isPlainline ? 2 : 10, style: .continuous)
                 .fill(Color.black.opacity(0.97))

@@ -2,6 +2,17 @@ import XCTest
 @testable import Gomoku
 
 final class GomokuFusionImportTests: XCTestCase {
+    @MainActor
+    func testBundledF3AppearsInOriginalModelPicker() throws {
+        let previous = UserDefaults.standard.string(forKey: EclipseModelID.selectionKey)
+        defer { UserDefaults.standard.set(previous, forKey: EclipseModelID.selectionKey) }
+        let controller = NativeGomokuAppController()
+        XCTAssertTrue(controller.availableModels.contains(.fusionF3))
+        controller.selectModel(.fusionF3)
+        XCTAssertEqual(controller.currentModelSelection.model, .fusionF3)
+        XCTAssertTrue(controller.currentModelSelection.archiveValue.contains("eclipse-fusion-f3"))
+    }
+
     func testBundledCheckpointLoadsAndPlaysWithoutImport() throws {
         let url = try XCTUnwrap(GomokuFusionAdapter.bundledCheckpointURL())
         let engine = try GomokuFusionAdapter(checkpointURL: url)

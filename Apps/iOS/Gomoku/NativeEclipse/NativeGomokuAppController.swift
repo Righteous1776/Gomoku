@@ -86,6 +86,8 @@ final class NativeGomokuAppController: ObservableObject {
     private var generation = UUID()
     private var searchTask: Task<Void, Never>?
     private var activeCppSearch: EclipseCppProductionAdapter?
+    private var activeFusionSearch: GomokuFusionAdapter?
+    private let fusionCheckpointAvailable: Bool
     private let archive: VeilGomokuMatchArchive
     private let trainingJournal: GomokuNativeTrainingJournal
     private let verifiedTrainerExecutions:
@@ -100,7 +102,7 @@ final class NativeGomokuAppController: ObservableObject {
         // loadAllFromBundle has ALREADY verified each exact C++ forest during
         // app initialization. Do not create extra native engines on each
         // SwiftUI redraw; C++ make()/decide() re-attest active bytes per turn.
-        [.astra20, .sol20].filter {
+        [.astra30, .astra20, .sol20].filter {
             verifiedTrainerExecutions[$0] != nil
         }
     }
@@ -111,13 +113,15 @@ final class NativeGomokuAppController: ObservableObject {
     }
 
     var availableModels: [EclipseModelID] {
-        EclipseModelID.featuredIncludingVerified(verifiedSelectableModels)
+        EclipseModelID.featuredIncludingVerified(
+            (fusionCheckpointAvailable ? [.fusionF3] : []) + verifiedSelectableModels
+        )
     }
 
     var trainerControlsCompute: Bool {
-        selectedModel.requiresVerifiedCheckpoint
+        selectedModel == .fusionF3 || (selectedModel.requiresVerifiedCheckpoint
             && verifiedTrainerExecution != nil
-            && verifiedSelectableModels.contains(selectedModel)
+            && verifiedSelectableModels.contains(selectedModel))
     }
     private let localMatchEvidence: GomokuLocalMatchEvidence
     private var sessionHasLocalProvenance = true
@@ -146,6 +150,8 @@ final class NativeGomokuAppController: ObservableObject {
         } else {
             self.verifiedTrainerExecutions = [:]
         }
+        self.fusionCheckpointAvailable = productionInstall
+            && (try? GomokuFusionAdapter.loadBundled()) != nil
         archive = VeilGomokuMatchArchive(directory: archiveDirectory)
         trainingJournal = GomokuNativeTrainingJournal(directory: trainingDirectory)
         let root = archive.directory.deletingLastPathComponent()
@@ -163,7 +169,7 @@ final class NativeGomokuAppController: ObservableObject {
             if UserDefaults.standard.string(
                 forKey: EclipseModelID.selectionKey
             ) == nil,
-                let first = [EclipseModelID.astra20, .sol20].first(
+                let first = [EclipseModelID.astra30, .astra20, .sol20].first(
                     where: { self.verifiedSelectableModels.contains($0) }
                 ) {
                 selectedModel = first
@@ -173,7 +179,7 @@ final class NativeGomokuAppController: ObservableObject {
                 forKey: EclipseModelID.selectionKey
             ), let saved = EclipseModelSelection.fromArchiveValue(stored) {
                 if !saved.model.requiresVerifiedCheckpoint
-                    || verifiedSelectableModels.contains(saved.model) {
+                    || availableModels.contains(saved.model) {
                     selectedModel = saved.model
                     computeTier = saved.compute
                 } else {
@@ -217,8 +223,8 @@ final class NativeGomokuAppController: ObservableObject {
     /// match and avoids misattributing its result to the wrong model.
     func selectModel(_ model: EclipseModelID) {
         guard model != selectedModel else { return }
-        if model.requiresVerifiedCheckpoint && !verifiedSelectableModels.contains(model) {
-            fallbackWarning = "\(model.name) 尚无通过核验的实际 C++ 训练检查点，不能冒充已上线模型。"
+        if model.requiresVerifiedCheckpoint && !availableModels.contains(model) {
+            fallbackWarning = "\(model.name) 的原生权重尚未通过核验，当前不能选择。"
             return
         }
         selectedModel = model
@@ -412,13 +418,17 @@ final class NativeGomokuAppController: ObservableObject {
     func restoreLastPlayingSession() -> Bool {
         guard let previous = latestRestorableMatch(),
               let resumed = Self.replayIncompleteMatch(previous),
-              let restored = EclipseModelSelection.fromArchiveValue(previous.difficulty) else {
+              let restored = EclipseModelSelection.fromArchiveValue(previous.difficulty),
+              !restored.model.requiresVerifiedCheckpoint
+                || availableModels.contains(restored.model) else {
             recoveryAvailable = false
             return false
         }
         generation = UUID()
         activeCppSearch?.cancel()
         activeCppSearch = nil
+        activeFusionSearch?.cancel()
+        activeFusionSearch = nil
         searchTask?.cancel()
         searchTask = nil
         eclipseTraceStore.clear()
@@ -430,7 +440,8 @@ final class NativeGomokuAppController: ObservableObject {
         searchStartedUptime = nil
         state = resumed
         sessionID = previous.id
-        sessionHasLocalProvenance = localMatchEvidence.isVerifiedLocal(previous)
+        sessionHasLocalProvenance = restored.model != .fusionF3
+            && localMatchEvidence.isVerifiedLocal(previous)
         sessionHumanStone = previous.humanStone
         humanIsBlack = previous.humanStone == 1
         selectedModel = restored.model
@@ -466,6 +477,8 @@ final class NativeGomokuAppController: ObservableObject {
         generation = UUID()
         activeCppSearch?.cancel()
         activeCppSearch = nil
+        activeFusionSearch?.cancel()
+        activeFusionSearch = nil
         searchTask?.cancel()
         searchTask = nil
         eclipseTraceStore.clear()
@@ -477,7 +490,7 @@ final class NativeGomokuAppController: ObservableObject {
         searchStartedUptime = nil
         state = GomokuState()
         sessionID = UUID().uuidString
-        sessionHasLocalProvenance = true
+        sessionHasLocalProvenance = selectedModel != .fusionF3
         sessionHumanStone = humanIsBlack ? 1 : 2
         archivedMoves.removeAll()
         isThinking = false
@@ -579,6 +592,8 @@ final class NativeGomokuAppController: ObservableObject {
         generation = UUID()
         activeCppSearch?.cancel()
         activeCppSearch = nil
+        activeFusionSearch?.cancel()
+        activeFusionSearch = nil
         searchTask?.cancel()
         searchTask = nil
         eclipseTraceStore.clear()
@@ -783,6 +798,13 @@ final class NativeGomokuAppController: ObservableObject {
             )
         }
         activeCppSearch = cppRuntime
+        let fusionRuntime: GomokuFusionAdapter? = model == .fusionF3
+            && fusionCheckpointAvailable
+                ? (try? GomokuFusionAdapter.loadBundled()) : nil
+        activeFusionSearch = fusionRuntime
+        if model == .fusionF3 && fusionRuntime == nil {
+            fallbackWarning = "F3 权重校验失败；本手不能冒充 F3。"
+        }
         if verifiedTrainer != nil && cppRuntime == nil {
             fallbackWarning = "训练模型尚未在 C++ 引擎中完成加载核验，当前由原版 Swift 运行。"
         }
@@ -795,20 +817,22 @@ final class NativeGomokuAppController: ObservableObject {
         // The native runtime has been freshly created and attested at this
         // exact position. If that failed, do NOT claim selected Astra/Sol.
         let usingCpp = cppRuntime != nil && verifiedTrainer != nil
+        let usingFusion = fusionRuntime != nil
         activeThinkingRun = EclipseThinkingRunIdentity(
             id: UUID(),
             positionRevision: boardAtStart.moveCount,
-            backend: usingCpp
+            backend: usingFusion ? "C++20 Fusion F3" : (usingCpp
                 ? ((verifiedTrainer?.computePolicy.maxDepth ?? 0) >= 5
                     ? "C++20 V3 adaptive" : "C++20 V2") :
-                (model.requiresVerifiedCheckpoint ? "Swift fallback" : "Swift"),
-            modelName: usingCpp || !model.requiresVerifiedCheckpoint
+                (model.requiresVerifiedCheckpoint ? "Swift fallback" : "Swift")),
+            modelName: usingFusion || usingCpp || !model.requiresVerifiedCheckpoint
                 ? model.name : nil,
-            checkpointSHA256: usingCpp ? verifiedTrainer?.checkpointSHA256 : nil,
-            computePolicySHA256: usingCpp
-                ? verifiedTrainer?.computePolicy.sha256 : nil
+            checkpointSHA256: usingFusion ? fusionRuntime?.loadedSHA256
+                : (usingCpp ? verifiedTrainer?.checkpointSHA256 : nil),
+            computePolicySHA256: usingFusion ? GomokuFusionAdapter.computePolicySHA256
+                : (usingCpp ? verifiedTrainer?.computePolicy.sha256 : nil)
         )
-        if verifiedTrainer == nil || cppRuntime != nil {
+        if fusionRuntime != nil || (model != .fusionF3 && (verifiedTrainer == nil || cppRuntime != nil)) {
             fallbackWarning = nil
         }
         let traceStore = eclipseTraceStore
@@ -858,6 +882,29 @@ final class NativeGomokuAppController: ObservableObject {
                 includeNativeSelfPlay: useNativeTraining
             ).snapshot.applying(lessonInfluence)
             guard !Task.isCancelled else { return }
+            if let fusionRuntime {
+                let moves = existingMoves.map { Int32($0.index) }
+                let result = try? fusionRuntime.analyze(orderedMoves: moves)
+                guard !Task.isCancelled else { return }
+                let decision = result.map {
+                    GomokuBotMove(index: Int($0.move), score: 0,
+                                  nodes: Int($0.nodes), elapsedMilliseconds: Int($0.elapsed_ms),
+                                  engineLabel: "C++20 Fusion F3",
+                                  completedDepth: Int($0.completed_depth))
+                }
+                await self?.applyDecision(
+                    decision, boardAtStart: boardAtStart, token: token,
+                    executedModel: model, trainerRevision: decision == nil ? nil : "F3",
+                    cppFailed: decision == nil
+                )
+                return
+            }
+            if model == .fusionF3 {
+                await self?.applyDecision(nil, boardAtStart: boardAtStart,
+                                          token: token, executedModel: model,
+                                          trainerRevision: nil, cppFailed: true)
+                return
+            }
             // The official architecture first dispatches a verified trained
             // model through native C++ V2. This is the same production worker
             // path as original Swift, not a separate developer-only game.
@@ -940,11 +987,12 @@ final class NativeGomokuAppController: ObservableObject {
         searchStartedAt = nil
         searchTask = nil
         activeCppSearch = nil
-        lastThinkingStopReason = cppFailed
-            ? "C++ 搜索未返回有效结果，Swift 接管"
-            : EclipseThinkingHUDSnapshot.nativeStopReason(
-                trainerRevision != nil ? decision?.nativeStopReason : nil
-            )
+        activeFusionSearch = nil
+        lastThinkingStopReason = executedModel == .fusionF3
+            ? (decision == nil ? "F3 搜索失败，未落子" : "F3 原生搜索完成")
+            : (cppFailed ? "C++ 搜索未返回有效结果，Swift 接管"
+                : EclipseThinkingHUDSnapshot.nativeStopReason(
+                    trainerRevision != nil ? decision?.nativeStopReason : nil))
         lastAdaptiveSearchEvidence = cppFailed ? nil : decision?.adaptiveEvidence
         lastDecisionNodes = decision?.nodes
         lastDecisionMilliseconds = decision?.elapsedMilliseconds
@@ -952,7 +1000,9 @@ final class NativeGomokuAppController: ObservableObject {
         lastExecutedTrainerRevision = nil
         lastExecutionBackend = nil
         if cppFailed {
-            fallbackWarning = "C++ 搜索未返回有效结果，本手由原版 Swift 接管；本手不计入 C++ 棋力评测。"
+            fallbackWarning = executedModel == .fusionF3
+                ? "F3 搜索未返回合法落点；本手未落子，也未调用其他模型。"
+                : "C++ 搜索未返回有效结果，本手由原版 Swift 接管；本手不计入 C++ 棋力评测。"
         }
         let selectedIndex: Int
         if let decision, (0..<225).contains(decision.index),
@@ -960,9 +1010,9 @@ final class NativeGomokuAppController: ObservableObject {
             selectedIndex = decision.index
             // Never claim "2.0 Astra/Sol" actually played when a missing or
             // failed native C++ V9 scorer forced the original Swift fallback.
-            let verifiedV9Played = !executedModel.requiresVerifiedCheckpoint
+            let verifiedModelPlayed = !executedModel.requiresVerifiedCheckpoint
                 || trainerRevision != nil
-            lastExecutedModel = verifiedV9Played ? executedModel : nil
+            lastExecutedModel = verifiedModelPlayed ? executedModel : nil
             lastExecutedTrainerRevision = trainerRevision
             lastExecutionBackend = decision.engineLabel ?? "ECLIPSE Swift"
             if let previous = lastThinkingRun {
@@ -970,16 +1020,16 @@ final class NativeGomokuAppController: ObservableObject {
                     id: previous.id, positionRevision: previous.positionRevision,
                     backend: lastExecutionBackend ?? "未提供",
                     modelName: lastExecutedModel?.name,
-                    checkpointSHA256: verifiedV9Played
+                    checkpointSHA256: verifiedModelPlayed
                         && executedModel.requiresVerifiedCheckpoint
                         ? previous.checkpointSHA256 : nil,
-                    computePolicySHA256: verifiedV9Played
+                    computePolicySHA256: verifiedModelPlayed
                         && executedModel.requiresVerifiedCheckpoint
                         ? previous.computePolicySHA256 : nil
                 )
             }
-            if !verifiedV9Played {
-                fallbackWarning = "本手实际由原版 Swift 接管，尚未执行验证的 2.0 训练模型；不能计入 Astra/Sol 棋力。"
+            if !verifiedModelPlayed {
+                fallbackWarning = "本手未执行所选的已验证原生模型；不能计入该模型的棋力。"
             }
             if !cppFailed, trainerRevision != nil,
                decision.nativeStopReason != nil,
@@ -1002,7 +1052,8 @@ final class NativeGomokuAppController: ObservableObject {
                 if samples.count > 128 { samples.removeFirst(samples.count - 128) }
                 nativeLatencyBySignature[signature] = samples
             }
-        } else if let legal = (0..<225).first(where: { boardAtStart.value(at: $0) == 0 }) {
+        } else if executedModel != .fusionF3,
+                  let legal = (0..<225).first(where: { boardAtStart.value(at: $0) == 0 }) {
             selectedIndex = legal
             fallbackWarning = "搜索未返回有效落子，已采用合法性保底；本局不计入棋力评测。"
             lastThinkingStopReason = "搜索失败：使用合法性保底"

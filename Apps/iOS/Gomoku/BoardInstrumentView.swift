@@ -48,8 +48,55 @@ private struct VeilBoardTapSurface: UIViewRepresentable {
     }
 }
 
+/// Decorative motion shared by Swift, Astra and Fusion searches. It uses no
+/// candidate coordinates, scores or predicted continuation from the engine.
+private struct NativeBoardThinkingLights: View {
+    let side: CGFloat
+    let margin: CGFloat
+    let step: CGFloat
+
+    var body: some View {
+        TimelineView(.animation(minimumInterval:
+            ProcessInfo.processInfo.isLowPowerModeEnabled ? 1.0 / 12.0 : 1.0 / 30.0
+        )) { timeline in
+            let time = timeline.date.timeIntervalSinceReferenceDate
+            Canvas(opaque: false, rendersAsynchronously: false) { context, _ in
+                let extent = side - margin * 2
+                let scanY = margin + extent * CGFloat(0.5 + 0.5 * sin(time * 2.4))
+                let scanX = margin + extent * CGFloat(0.5 + 0.5 * cos(time * 1.7))
+                var horizontal = Path()
+                horizontal.move(to: CGPoint(x: margin, y: scanY))
+                horizontal.addLine(to: CGPoint(x: side - margin, y: scanY))
+                context.stroke(horizontal, with: .color(VeilTheme.goldBright.opacity(0.26)),
+                               lineWidth: 1.4)
+                var vertical = Path()
+                vertical.move(to: CGPoint(x: scanX, y: margin))
+                vertical.addLine(to: CGPoint(x: scanX, y: side - margin))
+                context.stroke(vertical, with: .color(VeilTheme.paleMetal.opacity(0.20)),
+                               lineWidth: 1.0)
+                for (order, index) in [48, 56, 112, 168, 176].enumerated() {
+                    let phase = time * 4.0 + Double(order) * 1.3
+                    let radius = step * CGFloat(0.28 + 0.18 * (1 + sin(phase)))
+                    let point = CGPoint(x: margin + CGFloat(index % 15) * step,
+                                        y: margin + CGFloat(index / 15) * step)
+                    let circle = Path(ellipseIn: CGRect(x: point.x - radius,
+                                                        y: point.y - radius,
+                                                        width: radius * 2,
+                                                        height: radius * 2))
+                    context.stroke(circle,
+                                   with: .color(VeilTheme.goldBright.opacity(0.20 + 0.12 * (1 + sin(phase)))),
+                                   lineWidth: 1.2)
+                }
+            }
+        }
+        .allowsHitTesting(false)
+        .accessibilityHidden(true)
+    }
+}
+
 struct GomokuBoardView: View {
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @AppStorage("gomoku.eclipse.thinking-animation.v1") private var animationStyle = "vivid"
     @State private var impactIndex: Int?
     @State private var impactScale: CGFloat = 1
     let state: GomokuState
@@ -92,6 +139,13 @@ struct GomokuBoardView: View {
                     ForEach(starPoints, id: \.self) { index in
                         let point = gomokuPoint(index: index, margin: margin, step: step)
                         Circle().fill(Color.white.opacity(0.42)).frame(width: 4.2, height: 4.2).position(point)
+                    }
+
+                    // Shared thinking animation for every native model, including
+                    // F3. These moving lights are decorative, never move hints.
+                    if eclipseThinking && animationStyle != "calm" && !reduceMotion {
+                        NativeBoardThinkingLights(side: side, margin: margin, step: step)
+                            .frame(width: side, height: side)
                     }
 
                     // Purely decorative; has NO board data/search scores and
@@ -250,7 +304,7 @@ struct GomokuBoardView: View {
 
                     // Original VeilLink R17: a single event-bound impact pulse.
                     // It never displays a candidate move or intercepts a drag.
-                    if !eclipseSessionID.isEmpty && !reduceMotion,
+                    if animationStyle != "calm" && !eclipseSessionID.isEmpty && !reduceMotion,
                        let index = impactIndex, state.lastMove == index {
                         let center = gomokuPoint(index: index, margin: margin, step: step)
                         Circle()
@@ -279,7 +333,8 @@ struct GomokuBoardView: View {
                 .frame(width: side, height: side)
                 .animation(VeilMotionPolicy.animation(.resolve, reduceMotionRequested: reduceMotion), value: state.moveCount)
                 .onChange(of: state.lastMove) { index in
-                    guard !eclipseSessionID.isEmpty, !reduceMotion, let index else {
+                    guard animationStyle != "calm", !eclipseSessionID.isEmpty,
+                          !reduceMotion, let index else {
                         impactIndex = nil
                         impactScale = 1
                         return
