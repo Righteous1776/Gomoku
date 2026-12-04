@@ -94,9 +94,14 @@ final class EclipseV9DualBindingTests: XCTestCase {
         let models = EclipseTrainerProductionRegistry.loadAllFromBundle(
             appBundle
         )
-        XCTAssertEqual(models.count, 2)
+        // V9 remains a two-model catalog; the bundle also verifies the
+        // separately registered experimental R07 runtime. Assert exact identities.
+        XCTAssertEqual(Set(models.keys), Set([.astra20, .sol20, .astra30]))
         XCTAssertEqual(models[.astra20]?.checkpointSHA256, astraSHA)
         XCTAssertEqual(models[.sol20]?.checkpointSHA256, solSHA)
+        XCTAssertEqual(models[.astra30]?.trainingRevision, "R07")
+        XCTAssertEqual(models[.astra30]?.checkpointSHA256,
+                       "d4cea7f62e9e8ffc119d60861ce05df43aafdbdc280b51707dc1b7e40e5fc234")
     }
 
     func testVerifiedLocalRepertoireReachesCppRootPolicy() throws {
