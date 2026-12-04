@@ -49,18 +49,37 @@ struct VeilEclipseComputeConsole: View {
                         lowPower: lowPower
                     )
                     VStack(alignment: .leading, spacing: 0) {
-                        ForEach(0..<rows.count, id: \.self) { index in
-                            Text(rows[index].text)
-                                .font(.system(size: compact ? 8 : 10, weight: .medium, design: .monospaced))
-                                .foregroundColor(tone(rows[index].tone))
-                                .lineLimit(1)
-                                .minimumScaleFactor(0.8)
-                                .frame(height: lineHeight, alignment: .leading)
+                        HStack(alignment: .center, spacing: 2) {
+                            ForEach(0..<18, id: \.self) { bar in
+                                let wave = abs(sin(elapsed * 7.0
+                                    + Double(bar) * 0.72))
+                                Capsule()
+                                    .fill(bar.isMultiple(of: 3)
+                                        ? VeilTheme.goldBright : VeilTheme.paleMetal)
+                                    .opacity(0.35 + 0.55 * wave)
+                                    .frame(maxWidth: .infinity)
+                                    .frame(height: CGFloat(3.0 + 8.0 * wave))
+                            }
                         }
+                        .frame(height: 13)
+                        .padding(.bottom, 3)
+                        .accessibilityHidden(true)
+                        VStack(alignment: .leading, spacing: 0) {
+                            ForEach(0..<rows.count, id: \.self) { index in
+                                Text(rows[index].text)
+                                    .font(.system(size: compact ? 8 : 10,
+                                                  weight: .medium, design: .monospaced))
+                                    .foregroundColor(tone(rows[index].tone))
+                                    .lineLimit(1)
+                                    .minimumScaleFactor(0.8)
+                                    .frame(height: lineHeight, alignment: .leading)
+                            }
+                        }
+                        .offset(y: -CGFloat(position - floor(position)) * lineHeight)
                     }
-                    .offset(y: -CGFloat(position - floor(position)) * lineHeight)
                     .frame(maxWidth: .infinity, alignment: .leading)
-                    .frame(height: lineHeight * CGFloat(visibleCount), alignment: .top)
+                    .frame(height: lineHeight * CGFloat(visibleCount) + 16,
+                           alignment: .top)
                     .clipped()
                     .accessibilityHidden(true)
                 }

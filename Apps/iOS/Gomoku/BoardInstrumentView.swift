@@ -62,6 +62,7 @@ private struct NativeBoardThinkingLights: View {
             let time = timeline.date.timeIntervalSinceReferenceDate
             Canvas(opaque: false, rendersAsynchronously: false) { context, _ in
                 let extent = side - margin * 2
+                let center = CGPoint(x: side / 2, y: side / 2)
                 let scanY = margin + extent * CGFloat(0.5 + 0.5 * sin(time * 2.4))
                 let scanX = margin + extent * CGFloat(0.5 + 0.5 * cos(time * 1.7))
                 var horizontal = Path()
@@ -74,6 +75,61 @@ private struct NativeBoardThinkingLights: View {
                 vertical.addLine(to: CGPoint(x: scanX, y: side - margin))
                 context.stroke(vertical, with: .color(VeilTheme.paleMetal.opacity(0.20)),
                                lineWidth: 1.0)
+
+                // Two breathing rings and twelve orbiting sparks add motion
+                // without ever marking a candidate intersection.
+                for ring in 0..<2 {
+                    let phase = time * (ring == 0 ? 2.7 : -2.1)
+                    let radius = step * CGFloat(2.0 + Double(ring) * 1.05
+                        + 0.22 * sin(phase))
+                    let circle = Path(ellipseIn: CGRect(
+                        x: center.x - radius, y: center.y - radius,
+                        width: radius * 2, height: radius * 2
+                    ))
+                    context.stroke(circle,
+                                   with: .color(VeilTheme.goldBright.opacity(
+                                    ring == 0 ? 0.18 : 0.12)),
+                                   lineWidth: ring == 0 ? 1.2 : 0.8)
+                }
+                for spark in 0..<12 {
+                    let angle = time * (spark.isMultiple(of: 2) ? 2.8 : -2.2)
+                        + Double(spark) * .pi / 6
+                    let orbit = step * CGFloat(spark.isMultiple(of: 3) ? 2.0 : 3.05)
+                    let point = CGPoint(x: center.x + orbit * CGFloat(cos(angle)),
+                                        y: center.y + orbit * CGFloat(sin(angle)))
+                    let diameter: CGFloat = spark.isMultiple(of: 3) ? 3.6 : 2.2
+                    context.fill(Path(ellipseIn: CGRect(
+                        x: point.x - diameter / 2, y: point.y - diameter / 2,
+                        width: diameter, height: diameter
+                    )), with: .color((spark.isMultiple(of: 2)
+                        ? VeilTheme.goldBright : VeilTheme.paleMetal).opacity(0.58)))
+                }
+
+                // Short moving edge traces frame the board but leave the
+                // grid and stones readable at every phase.
+                let edgePhase = CGFloat((time * 0.55).truncatingRemainder(dividingBy: 1))
+                for edge in 0..<4 {
+                    let start = margin + extent * edgePhase
+                    let end = min(side - margin, start + step * 1.7)
+                    var trace = Path()
+                    switch edge {
+                    case 0:
+                        trace.move(to: CGPoint(x: start, y: margin))
+                        trace.addLine(to: CGPoint(x: end, y: margin))
+                    case 1:
+                        trace.move(to: CGPoint(x: side - margin, y: start))
+                        trace.addLine(to: CGPoint(x: side - margin, y: end))
+                    case 2:
+                        trace.move(to: CGPoint(x: side - end, y: side - margin))
+                        trace.addLine(to: CGPoint(x: side - start, y: side - margin))
+                    default:
+                        trace.move(to: CGPoint(x: margin, y: side - end))
+                        trace.addLine(to: CGPoint(x: margin, y: side - start))
+                    }
+                    context.stroke(trace,
+                                   with: .color(VeilTheme.goldBright.opacity(0.50)),
+                                   style: StrokeStyle(lineWidth: 2.0, lineCap: .round))
+                }
                 for (order, index) in [48, 56, 112, 168, 176].enumerated() {
                     let phase = time * 4.0 + Double(order) * 1.3
                     let radius = step * CGFloat(0.28 + 0.18 * (1 + sin(phase)))
@@ -314,6 +370,14 @@ struct GomokuBoardView: View {
                             .position(center)
                             .allowsHitTesting(false)
                             .accessibilityHidden(true)
+                        Circle()
+                            .stroke(VeilTheme.paleMetal.opacity(Double(0.45 * (1 - impactScale))),
+                                    lineWidth: 1)
+                            .frame(width: step * (0.8 + 2.2 * impactScale),
+                                   height: step * (0.8 + 2.2 * impactScale))
+                            .position(center)
+                            .allowsHitTesting(false)
+                            .accessibilityHidden(true)
                     }
 
                     VeilBoardTapSurface(enabled: enabled) { location in
@@ -341,7 +405,7 @@ struct GomokuBoardView: View {
                     }
                     impactIndex = index
                     impactScale = 0
-                    withAnimation(.easeOut(duration: 0.65)) { impactScale = 1 }
+                    withAnimation(.easeOut(duration: 0.5)) { impactScale = 1 }
                 }
             }
             .aspectRatio(1, contentMode: .fit)
