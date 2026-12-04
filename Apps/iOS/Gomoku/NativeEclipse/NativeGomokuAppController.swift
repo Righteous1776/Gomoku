@@ -900,7 +900,7 @@ final class NativeGomokuAppController: ObservableObject {
             checkpointSHA256: usingFusion ? fusionRuntime?.loadedSHA256
                 : (usingCpp ? verifiedTrainer?.checkpointSHA256 : nil),
             computePolicySHA256: usingFusion ? GomokuFusionAdapter.computePolicySHA256
-                : (usingCpp ? verifiedTrainer?.computePolicy.sha256 : nil)
+                : (usingCpp ? effectivePolicy?.runtimeSignature(noWallTimeCutoff: unlimitedTime) : nil)
         )
         if fusionRuntime != nil || (model != .fusionF3 && (verifiedTrainer == nil || cppRuntime != nil)) {
             fallbackWarning = nil

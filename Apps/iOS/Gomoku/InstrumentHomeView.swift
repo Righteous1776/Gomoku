@@ -1,5 +1,6 @@
 import SwiftUI
 import UniformTypeIdentifiers
+import UIKit
 
 /// Standalone adaptation of VeilLink/UI/GameLobbyView.swift's LocalAIGameView.
 /// Keep the original instrument hierarchy: status, ECLIPSE identity, quick controls,
@@ -31,7 +32,7 @@ struct InstrumentHomeView: View {
     }
 
     var body: some View {
-        NavigationStack {
+        NavigationView {
             ScrollView {
                 // Faithful to VeilLink/UI/GameLobbyView.swift LocalAIGameView:
                 // status → ECLIPSE identity → live runtime → controls → board.
@@ -94,7 +95,7 @@ struct InstrumentHomeView: View {
             .navigationTitle("五子棋 · 人机")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
-                ToolbarItem(placement: .topBarLeading) {
+                ToolbarItem(placement: .navigationBarLeading) {
                     Button {
                         showsModelSelection = true
                     } label: {
@@ -102,7 +103,7 @@ struct InstrumentHomeView: View {
                     }
                     .accessibilityIdentifier("gomoku.eclipse.model.open")
                 }
-                ToolbarItem(placement: .topBarTrailing) {
+                ToolbarItem(placement: .navigationBarTrailing) {
                     Button("重开") { engine.reset() }
                         .foregroundColor(VeilTheme.goldBright)
                         .accessibilityIdentifier("gomoku.match.restart")
@@ -328,6 +329,7 @@ struct InstrumentHomeView: View {
     /// instead of clipping the 6× tier or intercepting the board below.
     private var boardQuickControls: some View {
         VStack(alignment: .leading, spacing: 11) {
+            if #available(iOS 16.0, *) {
             ViewThatFits(in: .horizontal) {
                 HStack(spacing: 12) {
                     modelSelector
@@ -335,6 +337,16 @@ struct InstrumentHomeView: View {
                     computeSelector
                     deepSearchToggle
                 }
+                VStack(alignment: .leading, spacing: 10) {
+                    HStack(spacing: 12) {
+                        modelSelector
+                        Spacer(minLength: 4)
+                        computeSelector
+                    }
+                    deepSearchToggle
+                }
+            }
+            } else {
                 VStack(alignment: .leading, spacing: 10) {
                     HStack(spacing: 12) {
                         modelSelector
@@ -391,7 +403,7 @@ struct InstrumentHomeView: View {
     }
 
     private var modelSelectionSheet: some View {
-        NavigationStack {
+        NavigationView {
             ScrollView {
                 VStack(alignment: .leading, spacing: 10) {
                     HStack(spacing: 10) {
@@ -494,14 +506,13 @@ struct InstrumentHomeView: View {
             .navigationTitle("ECLIPSE 模型")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
-                ToolbarItem(placement: .topBarTrailing) {
+                ToolbarItem(placement: .navigationBarTrailing) {
                     Button("完成") { showsModelSelection = false }
                         .foregroundColor(VeilTheme.goldBright)
                 }
             }
         }
-        .presentationDetents([.medium, .large])
-        .presentationDragIndicator(.visible)
+        .modifier(EclipseLegacySheetDetents())
         .confirmationDialog(
             "切换模型将结束当前对局并重开",
             isPresented: Binding(
@@ -883,11 +894,17 @@ struct InstrumentHomeView: View {
                       || engine.isInitialTrainingAuditRunning || engine.trainedGames == 0)
             .accessibilityIdentifier("gomoku.training.export.verified")
             if let exported = engine.nativeTrainingExportURL {
-                ShareLink(item: exported) {
-                    Label("分享已验证的自对弈 JSON", systemImage: "square.and.arrow.up")
-                        .font(.caption.weight(.semibold))
+                if #available(iOS 16.0, *) {
+                    ShareLink(item: exported) {
+                        Label("分享已验证的自对弈 JSON", systemImage: "square.and.arrow.up")
+                            .font(.caption.weight(.semibold))
+                    }
+                    .accessibilityIdentifier("gomoku.training.share.verified")
+                } else {
+                    EclipseLegacyShareButton(url: exported,
+                        title: "分享已验证的自对弈 JSON")
+                        .accessibilityIdentifier("gomoku.training.share.verified")
                 }
-                .accessibilityIdentifier("gomoku.training.share.verified")
             }
             if let warning = engine.trainingWarning {
                 Text(warning)
@@ -950,11 +967,16 @@ struct InstrumentHomeView: View {
             .font(.caption.weight(.semibold))
             .buttonStyle(VeilPhysicalButtonStyle())
             if let matchExportURL {
-                ShareLink(item: matchExportURL) {
-                    Label("分享最新棋谱", systemImage: "square.and.arrow.up")
-                        .font(.caption.weight(.semibold))
+                if #available(iOS 16.0, *) {
+                    ShareLink(item: matchExportURL) {
+                        Label("分享最新棋谱", systemImage: "square.and.arrow.up")
+                            .font(.caption.weight(.semibold))
+                    }
+                    .accessibilityIdentifier("gomoku.match.share")
+                } else {
+                    EclipseLegacyShareButton(url: matchExportURL, title: "分享最新棋谱")
+                        .accessibilityIdentifier("gomoku.match.share")
                 }
-                .accessibilityIdentifier("gomoku.match.share")
             }
         }
         .veilCard()
@@ -995,6 +1017,18 @@ struct InstrumentHomeView: View {
     }
 }
 
+private struct EclipseLegacySheetDetents: ViewModifier {
+    @ViewBuilder
+    func body(content: Content) -> some View {
+        if #available(iOS 16.0, *) {
+            content.presentationDetents([.medium, .large])
+                .presentationDragIndicator(.visible)
+        } else {
+            content
+        }
+    }
+}
+
 private struct EclipseAnalysisPresentation: View {
     @ObservedObject var engine: NativeGomokuAppController
     @Environment(\.scenePhase) private var scenePhase
@@ -1015,4 +1049,30 @@ private struct EclipseAnalysisPresentation: View {
             )
         }
     }
+}
+
+struct EclipseLegacyShareButton: View {
+    let url: URL
+    let title: String
+    @State private var sharing = false
+
+    var body: some View {
+        Button {
+            sharing = true
+        } label: {
+            Label(title, systemImage: "square.and.arrow.up")
+                .font(.caption.weight(.semibold))
+        }
+        .sheet(isPresented: $sharing) {
+            EclipseLegacyActivityShare(url: url)
+        }
+    }
+}
+
+private struct EclipseLegacyActivityShare: UIViewControllerRepresentable {
+    let url: URL
+    func makeUIViewController(context: Context) -> UIActivityViewController {
+        UIActivityViewController(activityItems: [url], applicationActivities: nil)
+    }
+    func updateUIViewController(_ controller: UIActivityViewController, context: Context) {}
 }
