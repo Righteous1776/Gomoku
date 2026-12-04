@@ -11,6 +11,7 @@ struct InstrumentHomeView: View {
     @State private var showingDeveloperLab = false
     @State private var showingCoach = false
     @State private var showsAdvanced = false
+    @AppStorage("gomoku.eclipse.measured-instruments.expanded.v1") private var showsMeasuredInstruments = true
     @State private var showsEclipseTrace = false
     @State private var showsModelSelection = false
     @State private var pendingModel: EclipseModelID?
@@ -43,18 +44,46 @@ struct InstrumentHomeView: View {
                     // inside the existing original material and layout,
                     // not as a second invented instrument or board overlay.
                     VStack(alignment: .leading, spacing: 8) {
-                        VeilEclipseRuntimeInstruments(
-                            running: showingSearch,
-                            start: showingSearch ? engine.searchStartedAt : nil,
-                            lastNodes: engine.lastDecisionNodes,
-                            lastMilliseconds: engine.lastDecisionMilliseconds,
-                            trainedGames: engine.trainedGames
-                        )
+                        // Preserve VeilLink's ORIGINAL widget byte-for-byte;
+                        // only its host instrument disclosure is new.
+                        Button {
+                            showsMeasuredInstruments.toggle()
+                        } label: {
+                            HStack(spacing: 8) {
+                                Label("实测仪表", systemImage: "cpu.fill")
+                                    .font(.caption.monospaced().weight(.semibold))
+                                    .foregroundColor(VeilTheme.goldBright)
+                                Spacer(minLength: 3)
+                                Text(showsMeasuredInstruments ? "收起" : "展开")
+                                    .font(.caption2)
+                                    .foregroundColor(VeilTheme.secondaryText)
+                                Image(systemName: showsMeasuredInstruments
+                                      ? "chevron.up" : "chevron.down")
+                                    .font(.caption2)
+                                    .foregroundColor(VeilTheme.goldBright)
+                            }
+                            .contentShape(Rectangle())
+                        }
+                        .buttonStyle(.plain)
+                        .accessibilityIdentifier("gomoku.eclipse.measured-instruments.toggle")
+                        .accessibilityValue(showsMeasuredInstruments ? "已展开" : "已折叠")
+                        if showsMeasuredInstruments {
+                            VeilEclipseRuntimeInstruments(
+                                running: showingSearch,
+                                start: showingSearch ? engine.searchStartedAt : nil,
+                                lastNodes: engine.lastDecisionNodes,
+                                lastMilliseconds: engine.lastDecisionMilliseconds,
+                                trainedGames: engine.trainedGames
+                            )
+                        }
+                        // THINKING HUD remains visible even with the instruments folded.
                         EclipseThinkingHUDView(engine: engine)
                     }
                     .veilCard()
+                    .accessibilityElement(children: .contain)
                     .accessibilityIdentifier("gomoku.eclipse.runtime-source-card")
                     boardQuickControls
+                    thinkingIntensityControls
                     board
                     if engine.status != 0 { resultCard }
                     advancedPanel
@@ -298,26 +327,47 @@ struct InstrumentHomeView: View {
     /// content sizes and narrow split-screen layouts fall back to two rows
     /// instead of clipping the 6× tier or intercepting the board below.
     private var boardQuickControls: some View {
-        ViewThatFits(in: .horizontal) {
-            HStack(spacing: 12) {
-                modelSelector
-                Spacer(minLength: 3)
-                computeSelector
-                deepSearchToggle
-            }
-            VStack(alignment: .leading, spacing: 10) {
+        VStack(alignment: .leading, spacing: 11) {
+            ViewThatFits(in: .horizontal) {
                 HStack(spacing: 12) {
                     modelSelector
-                    Spacer(minLength: 4)
+                    Spacer(minLength: 3)
                     computeSelector
+                    deepSearchToggle
                 }
-                deepSearchToggle
+                VStack(alignment: .leading, spacing: 10) {
+                    HStack(spacing: 12) {
+                        modelSelector
+                        Spacer(minLength: 4)
+                        computeSelector
+                    }
+                    deepSearchToggle
+                }
+            }
+            HStack(spacing: 10) {
+                Toggle(isOn: $engine.eclipseVisualizationEnabled) {
+                    Label("AI 思考可视化", systemImage: "waveform.path.ecg")
+                        .font(.caption.weight(.semibold))
+                }
+                .tint(VeilTheme.gold)
+                .accessibilityIdentifier("gomoku.eclipse.visualization.quick-toggle")
+                Spacer(minLength: 0)
+                Button {
+                    showsEclipseTrace = true
+                } label: {
+                    Label("完整分析", systemImage: "arrow.up.right.square")
+                        .font(.caption.weight(.medium))
+                        .foregroundColor(VeilTheme.goldBright)
+                }
+                .buttonStyle(.plain)
+                .accessibilityIdentifier("gomoku.eclipse.visualization.open-analysis")
             }
         }
         .padding(.horizontal, 12)
         .padding(.vertical, 10)
         .background(VeilTheme.elevated.opacity(0.82),
                     in: RoundedRectangle(cornerRadius: 14, style: .continuous))
+        .accessibilityElement(children: .contain)
         .accessibilityIdentifier("gomoku.instrument.quick-controls")
     }
 
@@ -377,7 +427,7 @@ struct InstrumentHomeView: View {
                             Text("SHA-256: \(String(candidate.sha256.prefix(16)))…")
                                 .font(.caption.monospaced())
                                 .foregroundColor(VeilTheme.goldBright)
-                            Text("新一代 Astra 候选权重已登记，但只通过 8/9 研究门禁。34D 原生推理尚未完成，当前不能选择；实际对局继续使用已验证的 Astra/Sol 2.0。")
+                            Text("R07-249 研究检查点未完成原生加载核验；需要核验成功后才能选择，不能冒充 Astra/Sol 2.0。")
                                 .font(.caption)
                                 .foregroundColor(VeilTheme.secondaryText)
                                 .fixedSize(horizontal: false, vertical: true)
@@ -433,7 +483,7 @@ struct InstrumentHomeView: View {
                         .accessibilityIdentifier("gomoku.eclipse.model.\(model.rawValue)")
                     }
 
-                    Text("模型代际与应用版本、思考预算彼此独立。当前原生 Astra/Sol 维持真实已加载的 2.0 身份；搜索器在训练 Agent 核准的预算内根据局面复杂度自适应收敛。")
+                    Text("模型代际与应用版本、四档算力彼此独立。每个档位以原模型核准预算为上限，实际原生搜索深度、节点、宽度与时间均随档位变化。3.0 Astra 为 R07-249 实验可玩版，前 26D 特征仍待独立研究一致性验证。")
                         .font(.caption2)
                         .foregroundColor(VeilTheme.secondaryText)
                         .padding(.top, 6)
@@ -509,18 +559,55 @@ struct InstrumentHomeView: View {
         } label: {
             HStack(spacing: 5) {
                 Text("算力")
-                Text(engine.trainerControlsCompute ? "训练 Agent" : engine.computeTier.title)
+                Text(engine.computeTier.title)
                     .foregroundColor(VeilTheme.goldBright)
                 Image(systemName: "chevron.up.chevron.down")
             }
             .font(.caption.weight(.medium))
             .foregroundColor(VeilTheme.text)
         }
-        .disabled(engine.trainerControlsCompute)
-        .accessibilityHint(engine.trainerControlsCompute
-            ? "该训练检查点的搜索策略由训练 Agent 裁决，用户算力偏好不施加固定时限"
-            : "当前为原版 Swift 历史兼容策略；新的训练检查点不会被旧档位时间限制")
+        .accessibilityHint("四档算力真实调整当前模型的搜索深度、分支宽度、时间与节点预算；切换将重新开始对局")
         .accessibilityIdentifier("gomoku.eclipse.compute.selector")
+    }
+
+    // The original screenshot has an independent 1..10 THINKING STRENGTH
+    // control. This augments the four coarse tiers; both alter native search
+    // budgets, while model identity and compulsory tactical safety remain fixed.
+    private var thinkingIntensityControls: some View {
+        VStack(alignment: .leading, spacing: 12) {
+            HStack(spacing: 8) {
+                Image(systemName: "brain.head.profile")
+                    .foregroundColor(VeilTheme.goldBright)
+                Text("思考强度")
+                    .font(.headline.weight(.semibold))
+                    .foregroundColor(VeilTheme.goldBright)
+                Spacer()
+                Text("\(engine.thinkingIntensity) / 10")
+                    .font(.subheadline.monospacedDigit().weight(.semibold))
+                    .foregroundColor(VeilTheme.secondaryText)
+            }
+            Slider(value: Binding(
+                get: { Double(engine.thinkingIntensity) },
+                set: { engine.thinkingIntensity = min(10, max(1, Int($0.rounded()))) }
+            ), in: 1...10, step: 1)
+            .tint(VeilTheme.goldBright)
+            .accessibilityIdentifier("gomoku.eclipse.thinking-intensity.slider")
+            Toggle(isOn: $engine.noSingleMoveTimeCutoff) {
+                Text("取消单步搜索时间截止")
+                    .font(.subheadline.weight(.medium))
+            }
+            .tint(VeilTheme.goldBright)
+            .accessibilityIdentifier("gomoku.eclipse.thinking-intensity.no-time-cutoff")
+            Text("滑块真实调整搜索深度、宽度与节点预算，下一手生效。取消时间截止后仍受搜索深度、节点上限和取消控制约束。")
+                .font(.caption)
+                .foregroundColor(VeilTheme.secondaryText)
+                .fixedSize(horizontal: false, vertical: true)
+        }
+        .padding(12)
+        .background(VeilTheme.elevated.opacity(0.84),
+                    in: RoundedRectangle(cornerRadius: 14, style: .continuous))
+        .accessibilityElement(children: .contain)
+        .accessibilityIdentifier("gomoku.eclipse.thinking-intensity")
     }
 
     private var deepSearchToggle: some View {
@@ -547,6 +634,7 @@ struct InstrumentHomeView: View {
             eclipseSessionID: engine.sessionID,
             eclipseBoardTurn: engine.state.moveCount,
             eclipseMatchPlaying: engine.status == 0,
+            eclipseNativeTracePump: { engine.ingestNativeVeilLinkBranches() },
             eclipseTeachingReviewAvailable:
                 engine.thinkingHUDSnapshot().hasTeachingReview,
             eclipseTeachingCandidate: {
@@ -555,7 +643,12 @@ struct InstrumentHomeView: View {
             },
             eclipseTeachingRootRanks: {
                 guard engine.eclipseVisualizationEnabled else { return [] }
-                return engine.thinkingHUDSnapshot().visibleTeachingRanks
+                if engine.developerTeachingMode
+                    && engine.developerAuthorization.isAuthorized {
+                    return engine.thinkingHUDSnapshot().visibleTeachingRanks
+                }
+                // Real C++ ranked roots: no fabricated heatmap or probability.
+                return engine.liveVisualizationRootRanks()
             },
             eclipseTeachingPVPrefix: {
                 guard engine.eclipseVisualizationEnabled else { return [] }

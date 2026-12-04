@@ -1,0 +1,4 @@
+# Historical workflow template retired by the recovery audit.
+# It was never an active GitHub Actions workflow at this path.
+# The only 3.1 workflow is .github/workflows/build-unsigned-ipa.yml,
+# which performs research preflight only. No 3.1 IPA is authorized.

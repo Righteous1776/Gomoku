@@ -169,6 +169,7 @@ struct GomokuBoardView: View {
     /// and read-only teaching analysis.
     /// Keep native rank/PV review visible after read-only teaching analysis.
     /// Formal games display the same real evidence only while searching.
+    var eclipseNativeTracePump: (() -> Void)? = nil
     var eclipseTeachingReviewAvailable = false
     var eclipseTeachingCandidate: (() -> Int?)? = nil
     var eclipseTeachingRootRanks: (() -> [Int])? = nil
@@ -219,6 +220,16 @@ struct GomokuBoardView: View {
                         )
                         .frame(width: side, height: side)
                         .allowsHitTesting(false)
+                    }
+
+                    // THE ORIGINAL VeilLink branch renderer is unchanged.
+                    // This tiny bridge only pumps the actual C++ root/reply
+                    // paths into its pre-existing session-checked trace store.
+                    if eclipseThinking && eclipseVisualizationEnabled,
+                       let pump = eclipseNativeTracePump {
+                        EclipseNativeVeilLinkTracePump(onTick: pump)
+                            .frame(width: 1, height: 1)
+                            .allowsHitTesting(false)
                     }
 
                     // Real native root shortlist in rank order, cap 16.

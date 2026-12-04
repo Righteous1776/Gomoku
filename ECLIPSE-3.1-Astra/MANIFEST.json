@@ -1,0 +1,78 @@
+{
+  "name": "ECLIPSE 3.1 Astra",
+  "kind": "position value model (leaf evaluation)",
+  "status": "research-checkpoint",
+  "created": "2026-12-02",
+  "weights": {
+    "file": "astra-3.1-600trees-25f.txt",
+    "sha256": "3e88a33e75bd273e683efcf27ed0cd3742d7a57ddccc3cf97d2723ec53800144",
+    "bytes": 2096050,
+    "trees": 600,
+    "num_leaves": 31,
+    "learning_rate": 0.03,
+    "num_features": 25,
+    "objective": "binary",
+    "library": "lightgbm 4.7.0"
+  },
+  "compiled": {
+    "file": "astra-3.1-600trees-25f.inc",
+    "sha256": "45b3481e42de5c8d2a3392e53d5b99df922d4e44791d7288904a246257a63d65",
+    "nodes": 36600
+  },
+  "training_data": {
+    "games": 419,
+    "positions": 9432,
+    "engine": "gomoku_cli (cpp-prototype)",
+    "ms_per_move": 25,
+    "opening": "random 4 stones in center 5x5"
+  },
+  "metrics": {
+    "holdout_auc": 0.6687,
+    "holdout_brier": 0.2324,
+    "auc_by_ply": {
+      "6-9": 0.577,
+      "10-13": 0.635,
+      "14-19": 0.671,
+      "20-29": 0.714
+    },
+    "arena_vs_handcrafted": {
+      "games": 40,
+      "wins": 16,
+      "losses": 24,
+      "score": 0.4
+    },
+    "arena_hybrid_vs_handcrafted": {
+      "games": 40,
+      "wins": 17,
+      "losses": 23,
+      "score": 0.425
+    }
+  },
+  "gates": {
+    "auc_min": 0.75,
+    "auc_pass": false,
+    "arena_min": 0.6,
+    "arena_pass": false
+  },
+  "notes": [
+    "前代 Astra 仅作根节点排序器；本代首次作为叶子评估",
+    "未通过门禁，不得作为生产权重发布"
+  ],
+  "production_binding": {
+    "verified": false,
+    "reason": "3.1 value evaluation is not wired into the app. Swift, V9 production rankers and the separately identified R07-249 experimental ranker are preserved."
+  },
+  "production_promotion": {
+    "authorized": false,
+    "status": "BLOCKED",
+    "required_gates": {
+      "holdout_auc": 0.75,
+      "arena_score": 0.6,
+      "arena_games": 200,
+      "runtime_binding_verified": true,
+      "owner_authorized": true,
+      "independent_promotion_evidence": true
+    },
+    "independent_verifier_available": false
+  }
+}

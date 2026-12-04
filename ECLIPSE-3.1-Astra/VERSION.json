@@ -1,0 +1,17 @@
+{
+  "product": "Gomoku",
+  "model_generation": "ECLIPSE 3.1 Astra",
+  "status": "research-checkpoint",
+  "bundle_id": "studio.zeo.gomoku",
+  "app_marketing_version": "2.0.0",
+  "app_build_number": "200",
+  "min_ios": "17.0",
+  "active_engine": "Existing Swift runtime and V9 Astra/Sol; R07-249 separately selectable experimental ranker, not 3.1",
+  "candidate_engine": "eclipse_cpp_prototype (Engine/)",
+  "model": "astra-3.1-600trees-25f",
+  "model_role": "experimental leaf-evaluation candidate; not compiled or loaded",
+  "runtime_binding_verified": false,
+  "production_promotion_authorized": false,
+  "signing": "NOT AUTHORIZED",
+  "release_channel": "research-only; no IPA"
+}
