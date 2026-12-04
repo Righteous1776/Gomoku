@@ -301,7 +301,7 @@ struct InstrumentHomeView: View {
                     Button {
                         showsFusionResearch = true
                     } label: {
-                        Label("Fusion F3 · 本地权重实验", systemImage: "cpu.fill")
+                        Label("Fusion F3 · 内置完整模型", systemImage: "cpu.fill")
                             .font(.headline)
                             .frame(maxWidth: .infinity, alignment: .leading)
                             .padding(12)

@@ -9,7 +9,7 @@ final class GomokuFusionResearchSession: ObservableObject {
     @Published private(set) var human: MiniGamePlayer = .host
     @Published private(set) var loaded = false
     @Published private(set) var thinking = false
-    @Published private(set) var message = "请导入 F3 原生权重。"
+    @Published private(set) var message = "正在验证内置 F3 权重…"
     @Published private(set) var last: EGFusionResultV1?
     private var adapter: GomokuFusionAdapter?
     private var history: [Int32] = []
@@ -26,9 +26,20 @@ final class GomokuFusionResearchSession: ObservableObject {
     func activate() {
         active = true
         guard !thinking else { return }
-        if adapter == nil, let path = storage, FileManager.default.fileExists(atPath: path.path) {
-            do { adapter = try GomokuFusionAdapter(checkpointURL: path); loaded = true; message = "已验证 F3 · 本地权重" }
-            catch { message = "本地权重验证失败，请重新导入。" }
+        if adapter == nil {
+            do {
+                adapter = try GomokuFusionAdapter.loadBundled()
+                loaded = true
+                message = "已验证 F3 · 内置完整权重"
+            } catch {
+                if let path = storage, FileManager.default.fileExists(atPath: path.path),
+                   let local = try? GomokuFusionAdapter(checkpointURL: path) {
+                    adapter = local; loaded = true; message = "已验证 F3 · 本地备用权重"
+                } else {
+                    loaded = false
+                    message = "内置 F3 权重验证失败；可导入同一 SHA-256 的备用权重。"
+                }
+            }
         }
         scheduleAI()
     }
@@ -62,7 +73,7 @@ final class GomokuFusionResearchSession: ObservableObject {
     func reset(side: MiniGamePlayer) {
         generation = UUID(); adapter?.cancel()
         board = GomokuState(); history = []; human = side; last = nil
-        message = loaded ? "F3 实验对局" : "请导入 F3 原生权重。"
+        message = loaded ? "F3 实验对局" : "F3 权重尚未通过验证。"
         if !thinking { scheduleAI() }
     }
     func play(_ index: Int) {
@@ -103,7 +114,7 @@ struct GomokuFusionResearchView: View {
                     Text("ECLIPSE ASTRA / FUSION F3").font(.caption.monospaced().weight(.bold))
                     Text("实验模型 · 独立对局").font(.title2.bold())
                     Text("7 Heads · 1,101 Trees · 离线原生推理").font(.caption.monospaced())
-                    Button(session.loaded ? "重新导入 F3 权重" : "导入 .gmk 权重", systemImage: "square.and.arrow.down") { importing = true }
+                    Button(session.loaded ? "导入备用 F3 权重（可选）" : "导入备用 .gmk 权重", systemImage: "square.and.arrow.down") { importing = true }
                         .disabled(session.thinking)
                         .accessibilityIdentifier("gomoku.fusion.import")
                     Text(session.message).font(.footnote)
@@ -126,7 +137,7 @@ struct GomokuFusionResearchView: View {
                         }
                         Button("重开实验对局") { session.reset(side: session.human) }
                     }
-                    Text("实验对局不写入正式训练、棋谱归属或生产模型目录。权重仅保存在本机。")
+                    Text("完整 F3 权重已内置，无需手动导入。实验对局与正式训练及棋谱归属隔离。")
                         .font(.caption).foregroundStyle(.secondary)
                 }.padding()
             }

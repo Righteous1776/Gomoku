@@ -1,4 +1,4 @@
-name: Gomoku V2.0.0 verified unsigned IPA and GitHub Release
+name: Gomoku V2.1.0 verified unsigned IPA and GitHub Release
 
 on:
   pull_request:
@@ -8,7 +8,7 @@ on:
       - 'Training/**'
       - 'project.yml'
       - 'Scripts/**'
-      - 'Docs/Releases/GOMOKU_V2.0.0.md'
+      - 'Docs/Releases/GOMOKU_V2.1.0.md'
       - '.github/workflows/gomoku-v2-release.yml'
   push:
     branches: [main]
@@ -18,7 +18,7 @@ on:
       - 'Training/**'
       - 'project.yml'
       - 'Scripts/**'
-      - 'Docs/Releases/GOMOKU_V2.0.0.md'
+      - 'Docs/Releases/GOMOKU_V2.1.0.md'
       - '.github/workflows/gomoku-v2-release.yml'
   workflow_dispatch:
 
@@ -51,7 +51,7 @@ jobs:
           ctest --test-dir build-release --output-on-failure
       - name: Install iOS project generator
         run: brew install xcodegen
-      - name: Generate V2.0.0 project
+      - name: Generate V2.1.0 project
         run: xcodegen generate --spec project.yml
       - name: Compile and execute real iOS simulator XCTest
         run: |
@@ -75,7 +75,7 @@ jobs:
           python3 Scripts/check_gomoku_release_identity.py --app "$APP"
           python3 Scripts/check_app_icon.py "$APP"
           python3 Scripts/check_private_bundle.py --app "$APP"
-      - name: Package, checksum and audit real V2.0.0 unsigned IPA
+      - name: Package, checksum and audit real V2.1.0 unsigned IPA
         run: |
           set -euo pipefail
           mkdir -p artifacts/Payload
@@ -83,43 +83,43 @@ jobs:
             artifacts/Payload/Gomoku.app
           (
             cd artifacts
-            zip -qr Gomoku-V2.0.0-Build200-ECLIPSE-UNSIGNED.ipa Payload
-            shasum -a 256 Gomoku-V2.0.0-Build200-ECLIPSE-UNSIGNED.ipa \
-              > Gomoku-V2.0.0-Build200-ECLIPSE-UNSIGNED.sha256
-            unzip -tq Gomoku-V2.0.0-Build200-ECLIPSE-UNSIGNED.ipa
+            zip -qr Gomoku-V2.1.0-Build210-FUSION-F3-UNSIGNED.ipa Payload
+            shasum -a 256 Gomoku-V2.1.0-Build210-FUSION-F3-UNSIGNED.ipa \
+              > Gomoku-V2.1.0-Build210-FUSION-F3-UNSIGNED.sha256
+            unzip -tq Gomoku-V2.1.0-Build210-FUSION-F3-UNSIGNED.ipa
           )
           python3 Scripts/check_private_bundle.py \
-            --ipa artifacts/Gomoku-V2.0.0-Build200-ECLIPSE-UNSIGNED.ipa
+            --ipa artifacts/Gomoku-V2.1.0-Build210-FUSION-F3-UNSIGNED.ipa
           python3 Scripts/check_gomoku_release_identity.py \
-            --ipa artifacts/Gomoku-V2.0.0-Build200-ECLIPSE-UNSIGNED.ipa
-      - name: Attach unsigned V2.0.0 candidate and checksums
+            --ipa artifacts/Gomoku-V2.1.0-Build210-FUSION-F3-UNSIGNED.ipa
+      - name: Attach unsigned V2.1.0 candidate and checksums
         uses: actions/upload-artifact@v4
         with:
-          name: Gomoku-V2.0.0-Build200-UNSIGNED-IPHONEOS
+          name: Gomoku-V2.1.0-Build210-UNSIGNED-IPHONEOS
           path: |
-            artifacts/Gomoku-V2.0.0-Build200-ECLIPSE-UNSIGNED.ipa
-            artifacts/Gomoku-V2.0.0-Build200-ECLIPSE-UNSIGNED.sha256
+            artifacts/Gomoku-V2.1.0-Build210-FUSION-F3-UNSIGNED.ipa
+            artifacts/Gomoku-V2.1.0-Build210-FUSION-F3-UNSIGNED.sha256
           retention-days: 30
       - name: Attach simulator XCTest bundle if available
         if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: Gomoku-V2.0.0-simulator-XCTest
+          name: Gomoku-V2.1.0-simulator-XCTest
           path: GomokuV2Tests.xcresult
           if-no-files-found: ignore
-      - name: Publish V2.0.0 GitHub Release from verified main only
+      - name: Publish V2.1.0 GitHub Release from verified main only
         if: github.event_name == 'push' && github.ref == 'refs/heads/main'
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
           set -euo pipefail
-          if gh release view v2.0.0 >/dev/null 2>&1; then
-            echo "V2.0.0 already exists: do not overwrite a published release."
+          if gh release view v2.1.0 >/dev/null 2>&1; then
+            echo "V2.1.0 already exists: do not overwrite a published release."
             exit 1
           fi
-          gh release create v2.0.0 \
-            artifacts/Gomoku-V2.0.0-Build200-ECLIPSE-UNSIGNED.ipa \
-            artifacts/Gomoku-V2.0.0-Build200-ECLIPSE-UNSIGNED.sha256 \
+          gh release create v2.1.0 \
+            artifacts/Gomoku-V2.1.0-Build210-FUSION-F3-UNSIGNED.ipa \
+            artifacts/Gomoku-V2.1.0-Build210-FUSION-F3-UNSIGNED.sha256 \
             --target "$GITHUB_SHA" \
-            --title "Gomoku V2.0.0 · ECLIPSE × VeilLink" \
-            --notes-file Docs/Releases/GOMOKU_V2.0.0.md
+            --title "Gomoku V2.1.0 · ECLIPSE × VeilLink" \
+            --notes-file Docs/Releases/GOMOKU_V2.1.0.md

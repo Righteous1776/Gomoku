@@ -1,11 +1,12 @@
 #!/usr/bin/env python3
 """Stop unsigned Gomoku IPA packaging if app identity or icons are wrong.
 
-App release is Gomoku V2.0.0 build 200, distinct from model generation and checkpoint identity.
+App release is Gomoku V2.1.0 build 210, distinct from model generation and checkpoint identity.
 The application must contain the owner's exact committed AppIcon.
 """
 from __future__ import annotations
 import argparse
+import hashlib
 import plistlib
 import sys
 from pathlib import Path
@@ -14,9 +15,15 @@ from zipfile import ZipFile
 EXPECTED = {
     "CFBundleIdentifier": "studio.zeo.gomoku",
     "CFBundleDisplayName": "Gomoku",
-    "CFBundleShortVersionString": "2.0.0",
-    "CFBundleVersion": "200",
+    "CFBundleShortVersionString": "2.1.0",
+    "CFBundleVersion": "210",
 }
+
+FUSION_NAME = "ECLIPSE-Astra-Fusion-F3.gmk"
+FUSION_SHA256 = "aa8ed348a7192731febed44012c9b51963f64e49428ce85187d243b73e8c0af7"
+def verify_fusion(data: bytes) -> None:
+    if len(data) != 1599480 or hashlib.sha256(data).hexdigest() != FUSION_SHA256:
+        raise ValueError("Bundled Fusion F3 weight size or SHA-256 mismatch")
 
 def verify(info: dict, names: set[str], prefix: str) -> None:
     for key, wanted in EXPECTED.items():
@@ -54,13 +61,15 @@ def main() -> int:
                 data = plistlib.load(stream)
             names = {str(p.relative_to(root)) for p in root.rglob("*") if p.is_file()}
             verify(data, names, "")
+            verify_fusion((root / FUSION_NAME).read_bytes())
         else:
             with ZipFile(args.ipa) as z:
                 prefix = "Payload/Gomoku.app/"
                 names = set(z.namelist())
                 data = plistlib.loads(z.read(prefix + "Info.plist"))
                 verify(data, names, prefix)
-        print("GOMOKU_RELEASE_IDENTITY_PASS: V2.0.0 Build 200; owner AppIcon installed")
+                verify_fusion(z.read(prefix + FUSION_NAME))
+        print("GOMOKU_RELEASE_IDENTITY_PASS: V2.1.0 Build 210; owner AppIcon and exact Fusion F3 installed")
         return 0
     except (OSError, ValueError, KeyError, plistlib.InvalidFileException) as e:
         print("GOMOKU_RELEASE_IDENTITY_BLOCKED:", str(e), file=sys.stderr)

@@ -10,6 +10,13 @@ final class GomokuFusionAdapter: @unchecked Sendable {
     // Native handle serializes analyze and supports concurrent atomic cancellation.
     static let checkpointSHA256 = "aa8ed348a7192731febed44012c9b51963f64e49428ce85187d243b73e8c0af7"
     static let computePolicySHA256 = "98487ff1c2c16f7333e0f99b777d9a274cac981dcce2961c9a053bc490116d1b"
+    static func bundledCheckpointURL(in bundle: Bundle = .main) -> URL? {
+        bundle.url(forResource: "ECLIPSE-Astra-Fusion-F3", withExtension: "gmk")
+    }
+    static func loadBundled(in bundle: Bundle = .main) throws -> GomokuFusionAdapter {
+        guard let url = bundledCheckpointURL(in: bundle) else { throw Failure.checkpointRejected }
+        return try GomokuFusionAdapter(checkpointURL: url)
+    }
     enum Failure: Error { case checkpointRejected, searchRejected }
     private let handle: OpaquePointer
     let loadedSHA256: String
