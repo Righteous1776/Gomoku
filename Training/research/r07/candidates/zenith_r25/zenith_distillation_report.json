@@ -4,7 +4,7 @@
   "student": "R07 34D + LightGBM LambdaRank residual teacher imitation",
   "source": "public_synthetic_only",
   "base_checkpoint_sha256": "d4cea7f62e9e8ffc119d60861ce05df43aafdbdc280b51707dc1b7e40e5fc234",
-  "teacher_dataset_sha256": "4f183ac06a7bdb4746285ba3f7972cb12bc472fe43d1e8cedf22458285a5567c",
+  "teacher_dataset_sha256": "1210cb689500d5d044e70ef360e82f882564b50362ccfa57684cd8dc017e8211",
   "student_checkpoint_sha256": "bc9b1aabb6ae00de22e77943f5bd8c35ecff1b490e2ea74d5b10609b876f428d",
   "new_trees": 24,
   "total_trees": 273,
