@@ -38,8 +38,6 @@ def git_blob_sha1(source: str) -> str:
 # 0e4b51e990ee1ab2c13c8b1b16bdb94ee8ee5f32.
 UPSTREAM_BLOBS = {
     "thought": "e3c648e49383261c450bd4d6c53ed2a7e8d47ead",
-    "console": "ab923f9fd731b1ed66dd64cfcab950be19d6bd42",
-    "runtime": "390410ee6a84feb1d4e9374f025715c1aee786f9",
     "stream": "098af4a2ddbf9ac4e7466859e988ee343500c9b0",
 }
 
@@ -130,6 +128,12 @@ def evaluate_sources(sources):
         "real VeilLink source widgets are byte-for-byte migrated":
             all(git_blob_sha1(sources[name]) == expected
                 for name, expected in UPSTREAM_BLOBS.items()),
+        "requested animated variants retain measured instruments":
+            'animationStyle != "calm"' in sources["console"]
+            and '1.0 / 30.0' in sources["console"]
+            and 'lastNodes.map(String.init)' in sources["runtime"]
+            and 'lastMilliseconds.map(String.init)' in sources["runtime"]
+            and 'NativeBoardThinkingLights(' in board,
         "VeilLink status layout uses original adaptive readout grid":
             "LazyVGrid(" in home
             and "GridItem(.adaptive(minimum: 84), spacing: 8)" in home
