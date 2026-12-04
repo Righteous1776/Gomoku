@@ -48,8 +48,111 @@ private struct VeilBoardTapSurface: UIViewRepresentable {
     }
 }
 
+/// Decorative motion shared by Swift, Astra and Fusion searches. It uses no
+/// candidate coordinates, scores or predicted continuation from the engine.
+private struct NativeBoardThinkingLights: View {
+    let side: CGFloat
+    let margin: CGFloat
+    let step: CGFloat
+
+    var body: some View {
+        TimelineView(.animation(minimumInterval:
+            ProcessInfo.processInfo.isLowPowerModeEnabled ? 1.0 / 12.0 : 1.0 / 30.0
+        )) { timeline in
+            let time = timeline.date.timeIntervalSinceReferenceDate
+            Canvas(opaque: false, rendersAsynchronously: false) { context, _ in
+                let extent = side - margin * 2
+                let center = CGPoint(x: side / 2, y: side / 2)
+                let scanY = margin + extent * CGFloat(0.5 + 0.5 * sin(time * 2.4))
+                let scanX = margin + extent * CGFloat(0.5 + 0.5 * cos(time * 1.7))
+                var horizontal = Path()
+                horizontal.move(to: CGPoint(x: margin, y: scanY))
+                horizontal.addLine(to: CGPoint(x: side - margin, y: scanY))
+                context.stroke(horizontal, with: .color(VeilTheme.goldBright.opacity(0.26)),
+                               lineWidth: 1.4)
+                var vertical = Path()
+                vertical.move(to: CGPoint(x: scanX, y: margin))
+                vertical.addLine(to: CGPoint(x: scanX, y: side - margin))
+                context.stroke(vertical, with: .color(VeilTheme.paleMetal.opacity(0.20)),
+                               lineWidth: 1.0)
+
+                // Two breathing rings and twelve orbiting sparks add motion
+                // without ever marking a candidate intersection.
+                for ring in 0..<2 {
+                    let phase = time * (ring == 0 ? 2.7 : -2.1)
+                    let radius = step * CGFloat(2.0 + Double(ring) * 1.05
+                        + 0.22 * sin(phase))
+                    let circle = Path(ellipseIn: CGRect(
+                        x: center.x - radius, y: center.y - radius,
+                        width: radius * 2, height: radius * 2
+                    ))
+                    context.stroke(circle,
+                                   with: .color(VeilTheme.goldBright.opacity(
+                                    ring == 0 ? 0.18 : 0.12)),
+                                   lineWidth: ring == 0 ? 1.2 : 0.8)
+                }
+                for spark in 0..<12 {
+                    let angle = time * (spark.isMultiple(of: 2) ? 2.8 : -2.2)
+                        + Double(spark) * .pi / 6
+                    let orbit = step * CGFloat(spark.isMultiple(of: 3) ? 2.0 : 3.05)
+                    let point = CGPoint(x: center.x + orbit * CGFloat(cos(angle)),
+                                        y: center.y + orbit * CGFloat(sin(angle)))
+                    let diameter: CGFloat = spark.isMultiple(of: 3) ? 3.6 : 2.2
+                    context.fill(Path(ellipseIn: CGRect(
+                        x: point.x - diameter / 2, y: point.y - diameter / 2,
+                        width: diameter, height: diameter
+                    )), with: .color((spark.isMultiple(of: 2)
+                        ? VeilTheme.goldBright : VeilTheme.paleMetal).opacity(0.58)))
+                }
+
+                // Short moving edge traces frame the board but leave the
+                // grid and stones readable at every phase.
+                let edgePhase = CGFloat((time * 0.55).truncatingRemainder(dividingBy: 1))
+                for edge in 0..<4 {
+                    let start = margin + extent * edgePhase
+                    let end = min(side - margin, start + step * 1.7)
+                    var trace = Path()
+                    switch edge {
+                    case 0:
+                        trace.move(to: CGPoint(x: start, y: margin))
+                        trace.addLine(to: CGPoint(x: end, y: margin))
+                    case 1:
+                        trace.move(to: CGPoint(x: side - margin, y: start))
+                        trace.addLine(to: CGPoint(x: side - margin, y: end))
+                    case 2:
+                        trace.move(to: CGPoint(x: side - end, y: side - margin))
+                        trace.addLine(to: CGPoint(x: side - start, y: side - margin))
+                    default:
+                        trace.move(to: CGPoint(x: margin, y: side - end))
+                        trace.addLine(to: CGPoint(x: margin, y: side - start))
+                    }
+                    context.stroke(trace,
+                                   with: .color(VeilTheme.goldBright.opacity(0.50)),
+                                   style: StrokeStyle(lineWidth: 2.0, lineCap: .round))
+                }
+                for (order, index) in [48, 56, 112, 168, 176].enumerated() {
+                    let phase = time * 4.0 + Double(order) * 1.3
+                    let radius = step * CGFloat(0.28 + 0.18 * (1 + sin(phase)))
+                    let point = CGPoint(x: margin + CGFloat(index % 15) * step,
+                                        y: margin + CGFloat(index / 15) * step)
+                    let circle = Path(ellipseIn: CGRect(x: point.x - radius,
+                                                        y: point.y - radius,
+                                                        width: radius * 2,
+                                                        height: radius * 2))
+                    context.stroke(circle,
+                                   with: .color(VeilTheme.goldBright.opacity(0.20 + 0.12 * (1 + sin(phase)))),
+                                   lineWidth: 1.2)
+                }
+            }
+        }
+        .allowsHitTesting(false)
+        .accessibilityHidden(true)
+    }
+}
+
 struct GomokuBoardView: View {
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @AppStorage("gomoku.eclipse.thinking-animation.v1") private var animationStyle = "vivid"
     @State private var impactIndex: Int?
     @State private var impactScale: CGFloat = 1
     let state: GomokuState
@@ -62,10 +165,10 @@ struct GomokuBoardView: View {
     var eclipseSessionID = ""
     var eclipseBoardTurn = 0
     var eclipseMatchPlaying = true
-    /// Optional real C++ completed-depth candidate provider. Only the
-    /// developer-authorized teaching path supplies a non-nil value.
-    /// Keep native rank/PV review visible after the read-only teaching
-    /// analysis completes, until the board or authorization changes.
+    /// Optional real C++ completed-depth candidate provider for live play
+    /// and read-only teaching analysis.
+    /// Keep native rank/PV review visible after read-only teaching analysis.
+    /// Formal games display the same real evidence only while searching.
     var eclipseTeachingReviewAvailable = false
     var eclipseTeachingCandidate: (() -> Int?)? = nil
     var eclipseTeachingRootRanks: (() -> [Int])? = nil
@@ -94,8 +197,15 @@ struct GomokuBoardView: View {
                         Circle().fill(Color.white.opacity(0.42)).frame(width: 4.2, height: 4.2).position(point)
                     }
 
-                    // Purely decorative; has NO board data/search scores and
-                    // cannot intercept touches or provide a move recommendation.
+                    // Shared thinking animation for every native model, including
+                    // F3. These moving lights are decorative, never move hints.
+                    if eclipseThinking && animationStyle != "calm" && !reduceMotion {
+                        NativeBoardThinkingLights(side: side, margin: margin, step: step)
+                            .frame(width: side, height: side)
+                    }
+
+                    // Validated branches from the active search. Hypothetical
+                    // stones cannot intercept touches or become played moves.
                     if eclipseThinking && eclipseVisualizationEnabled,
                        let eclipseTraceStore {
                         VeilEclipseBoardThoughtField(
@@ -191,10 +301,8 @@ struct GomokuBoardView: View {
                         .accessibilityHidden(true)
                     }
 
-                    // Lightweight, NON-interactive teaching hint on the
-                    // original wood board. The formal match never enables
-                    // this provider. Do not invent a best move when C++ has
-                    // not completed one full depth.
+                    // Native completed-depth candidate on the original board.
+                    // Do not invent a best move before one full depth finishes.
                     if (eclipseThinking || eclipseTeachingReviewAvailable)
                        && eclipseVisualizationEnabled,
                        let candidateProvider = eclipseTeachingCandidate {
@@ -215,7 +323,7 @@ struct GomokuBoardView: View {
                                     )
                                     .frame(width: step * 0.9, height: step * 0.9)
                                     .position(point)
-                                    .accessibilityLabel("教学：完整搜索深度的最佳候选落点")
+                                    .accessibilityLabel("真实搜索：已完成深度的当前最佳候选，尚未落子")
                             }
                         }
                         .allowsHitTesting(false)
@@ -250,13 +358,21 @@ struct GomokuBoardView: View {
 
                     // Original VeilLink R17: a single event-bound impact pulse.
                     // It never displays a candidate move or intercepts a drag.
-                    if !eclipseSessionID.isEmpty && !reduceMotion,
+                    if animationStyle != "calm" && !eclipseSessionID.isEmpty && !reduceMotion,
                        let index = impactIndex, state.lastMove == index {
                         let center = gomokuPoint(index: index, margin: margin, step: step)
                         Circle()
                             .stroke(VeilTheme.goldBright.opacity(Double(1 - impactScale)), lineWidth: 2)
                             .frame(width: step * (0.7 + 1.5 * impactScale),
                                    height: step * (0.7 + 1.5 * impactScale))
+                            .position(center)
+                            .allowsHitTesting(false)
+                            .accessibilityHidden(true)
+                        Circle()
+                            .stroke(VeilTheme.paleMetal.opacity(Double(0.45 * (1 - impactScale))),
+                                    lineWidth: 1)
+                            .frame(width: step * (0.8 + 2.2 * impactScale),
+                                   height: step * (0.8 + 2.2 * impactScale))
                             .position(center)
                             .allowsHitTesting(false)
                             .accessibilityHidden(true)
@@ -279,14 +395,15 @@ struct GomokuBoardView: View {
                 .frame(width: side, height: side)
                 .animation(VeilMotionPolicy.animation(.resolve, reduceMotionRequested: reduceMotion), value: state.moveCount)
                 .onChange(of: state.lastMove) { index in
-                    guard !eclipseSessionID.isEmpty, !reduceMotion, let index else {
+                    guard animationStyle != "calm", !eclipseSessionID.isEmpty,
+                          !reduceMotion, let index else {
                         impactIndex = nil
                         impactScale = 1
                         return
                     }
                     impactIndex = index
                     impactScale = 0
-                    withAnimation(.easeOut(duration: 0.65)) { impactScale = 1 }
+                    withAnimation(.easeOut(duration: 0.5)) { impactScale = 1 }
                 }
             }
             .aspectRatio(1, contentMode: .fit)

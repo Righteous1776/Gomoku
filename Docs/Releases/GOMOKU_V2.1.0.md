@@ -1,0 +1,9 @@
+# Gomoku 2.1.0 / Build 210 · ECLIPSE Astra Fusion F3
+
+Owner's explicit 2026-12-04 instruction authorizes publishing this exact derived F3 checkpoint in the public GitHub repository and bundling it in this candidate IPA. This exception is limited to the specified 1,599,480-byte model, SHA-256 aa8ed348a7192731febed44012c9b51963f64e49428ce85187d243b73e8c0af7. No raw owner training records, source histories, NPZ archives, embedded replays or credentials are authorized for publication.
+
+F3 is selectable from the native model library: 模型 → Fusion F3. The original board and match controller dispatch each F3 move through its own C++ SHA-256-verified loader. F3 archives retain their model identity and are excluded from trusted local training evidence. Existing V9 Astra/Sol, 3.0 Astra, and legacy Swift IDs remain distinct. This checkpoint is experimental and is not a chess-strength certification. The shared board now shows the same animated search lights for F3, 3.0 Astra and earlier models; the compute console refreshes at 30 fps in the default vivid mode, with a calmer setting in Advanced Settings.
+
+The thinking visualization is enabled by default in regular matches. Swift search branches and C++ completed-depth candidate/rank/PV evidence appear while the current search runs when the selected engine supplies them. The former fairness-only teaching gate is removed; malformed, stale or unavailable evidence is still omitted. F3 currently exposes no live candidate/PV ABI, so its animated board and completed search measurements remain available without invented hints.
+
+App version 2.1.0 and build 210 increment the last published 2.0.0 build 200; the F3 checkpoint generation is separate. Packaging checks the actual Info.plist, owner icon, exact bundled checkpoint size/hash and privacy of the final app and IPA. The unsigned candidate remains subject to real device tests and Owner release review.

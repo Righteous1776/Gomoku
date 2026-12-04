@@ -69,8 +69,9 @@ def check(root: Path) -> dict:
             ) or all(x in src[PRODUCTION_ADAPTER] for x in (
                 "eg_select_compiled_v9_model_v4",
                 "eg_active_compiled_v9_sha256_v4",
-                "Self.activeCheckpointSHA256(of: engine) == checkpointSHA256",
-                "Self.activeCheckpointSHA256(of: created) == checkpointSHA256",
+                "Self.bindCheckpoint(created, model: model,",
+                "Self.activeCheckpointSHA256(of: created, model: model) == checkpointSHA256",
+                "eg_load_astra_r07_v5(",
             )) and all(x in src[C_HEADER] and x in src[C_IMPL]
                        for x in (
                 "eg_select_compiled_v9_model_v4",
@@ -100,8 +101,9 @@ def check(root: Path) -> dict:
                     "eclipse-2.0-astra", "eclipse-2.0-sol"
                 }
                 and len(catalog_records) == 2
-                and "featuredIncludingVerified(verifiedSelectableModels)"
+                and "EclipseModelID.featuredIncludingVerified("
                     in src[CONTROLLER]
+                and "verifiedSelectableModels" in src[CONTROLLER]
                 and "verifiedTrainerExecutions" in src[CONTROLLER]
             ),
         "original_swift_fallback_present":

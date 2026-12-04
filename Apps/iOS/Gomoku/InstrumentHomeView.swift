@@ -16,6 +16,7 @@ struct InstrumentHomeView: View {
     @State private var pendingModel: EclipseModelID?
     @State private var pendingCompute: EclipseComputeTier?
     @State private var matchExportURL: URL?
+    @AppStorage("gomoku.eclipse.thinking-animation.v1") private var thinkingAnimationStyle = "vivid"
 
     @Environment(\.colorScheme) private var scheme
     @Environment(\.scenePhase) private var scenePhase
@@ -156,12 +157,13 @@ struct InstrumentHomeView: View {
                 columns: [GridItem(.adaptive(minimum: 84), spacing: 8)],
                 spacing: 8
             ) {
-                statusMetric("引擎", engine.lastExecutionBackend
-                    ?? (engine.trainerControlsCompute
-                        ? "C++ V2 / 待核验" : "Swift / 历史兼容"))
+                statusMetric("引擎", engine.activeThinkingRun?.backend
+                    ?? engine.lastExecutionBackend
+                    ?? engine.selectedModel.backendDescription)
                 statusMetric("联网", "不需要")
                 statusMetric("耗时", engine.lastDecisionMilliseconds.map { "\($0)ms" } ?? "—")
             }
+            matchMoment
             if let executed = engine.lastExecutedModel {
                 Text("上一手：\(executed.name) · \(engine.lastExecutionBackend ?? "Swift")")
                     .font(.caption2.monospacedDigit())
@@ -188,6 +190,68 @@ struct InstrumentHomeView: View {
         }
         .veilCard(emphasized: true)
         .accessibilityIdentifier("gomoku.instrument.status")
+    }
+
+    private var matchMoment: some View {
+        let moment = currentMatchMoment
+        return HStack(alignment: .top, spacing: 9) {
+            Image(systemName: moment.icon)
+                .font(.subheadline.weight(.semibold))
+                .foregroundColor(VeilTheme.goldBright)
+                .frame(width: 22)
+            VStack(alignment: .leading, spacing: 4) {
+                Text(moment.title)
+                    .font(.caption.weight(.semibold))
+                    .foregroundColor(VeilTheme.text)
+                Text(moment.detail)
+                    .font(.caption2)
+                    .foregroundColor(VeilTheme.secondaryText)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+            Spacer(minLength: 0)
+            if engine.status != 0 {
+                Button("回看") { showsEclipseTrace = true }
+                    .font(.caption.weight(.semibold))
+                    .buttonStyle(.plain)
+                    .foregroundColor(VeilTheme.goldBright)
+                    .accessibilityIdentifier("gomoku.match.moment.review")
+            }
+        }
+        .padding(9)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .background(VeilTheme.subtleFill,
+                    in: RoundedRectangle(cornerRadius: 9, style: .continuous))
+        .accessibilityElement(children: .contain)
+        .accessibilityIdentifier("gomoku.match.moment")
+    }
+
+    private var currentMatchMoment: (title: String, detail: String, icon: String) {
+        if engine.status == 3 {
+            return ("势均力敌，平局。", "点 ECLIPSE 卡片回看这局，下一局再试一种走法。", "equal.circle")
+        }
+        if engine.status != 0 {
+            if engine.status == engine.humanColor {
+                return ("这局你赢了！", "点 ECLIPSE 卡片回看关键几手，记住自己的好棋。", "sparkles")
+            }
+            return ("这局有点难。", "回看最后几手，再找找可以提前防守的位置。", "arrow.uturn.backward.circle")
+        }
+        if engine.developerTeachingMode {
+            return ("教学局面已就绪", "可查看真实搜索数据，也可以点棋盘交叉点演示。", "lightbulb")
+        }
+        if engine.isThinking {
+            return ("ECLIPSE 正在接招", "\(engine.selectedModel.name) 正在搜索第 \(engine.state.moveCount + 1) 手；下方显示实际计算数据。", "bolt.heart")
+        }
+        if !canPlaceStone {
+            return ("等待 ECLIPSE 落子", "如果搜索遇到问题，状态卡片会显示原因；你可以重开或切换模型。", "hourglass")
+        }
+        if engine.state.moveCount == 0 {
+            return ("轮到你开局", "点棋盘交叉点落子；中部通常留有更多延伸方向。", "hand.point.up.left")
+        }
+        if let index = engine.state.lastMove {
+            let move = "第 \(index / 15 + 1) 行、第 \(index % 15 + 1) 列"
+            return ("轮到你了", "对手刚落在\(move)。先看看有没有必须应对的连四。", "eye")
+        }
+        return ("轮到你了", "先确认是否需要防守，再寻找自己的连线。", "eye")
     }
 
     // Same three-cell readout typography and surface as VeilLink game UI.
@@ -294,6 +358,39 @@ struct InstrumentHomeView: View {
                     }
                     .padding(.bottom, 6)
 
+                    if !engine.verifiedSelectableModels.contains(.astra30),
+                       let generation3 = EclipseGeneration3ResearchCatalog.bundled,
+                       let candidate = generation3.preferredResearchCandidate {
+                        VStack(alignment: .leading, spacing: 6) {
+                            HStack(spacing: 8) {
+                                Text(generation3.flagshipAliasName)
+                                    .font(.headline)
+                                    .foregroundColor(VeilTheme.text)
+                                Spacer(minLength: 6)
+                                Label("研究版 · 暂不可对弈", systemImage: "lock.fill")
+                                    .font(.caption2.monospaced())
+                                    .foregroundColor(VeilTheme.secondaryText)
+                            }
+                            Text("ECLIPSE 3.0 / \(candidate.researchRevision) · \(candidate.trees) 树 · \(candidate.features)D")
+                                .font(.caption.monospaced())
+                                .foregroundColor(VeilTheme.goldBright)
+                            Text("SHA-256: \(String(candidate.sha256.prefix(16)))…")
+                                .font(.caption.monospaced())
+                                .foregroundColor(VeilTheme.goldBright)
+                            Text("新一代 Astra 候选权重已登记，但只通过 8/9 研究门禁。34D 原生推理尚未完成，当前不能选择；实际对局继续使用已验证的 Astra/Sol 2.0。")
+                                .font(.caption)
+                                .foregroundColor(VeilTheme.secondaryText)
+                                .fixedSize(horizontal: false, vertical: true)
+                        }
+                        .padding(12)
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                        .background(
+                            VeilTheme.subtleFill,
+                            in: RoundedRectangle(cornerRadius: 13, style: .continuous)
+                        )
+                        .accessibilityIdentifier("gomoku.eclipse.model.astra30.research-unavailable")
+                    }
+
                     ForEach(engine.availableModels) { model in
                         Button {
                             requestModelSelection(model)
@@ -335,7 +432,8 @@ struct InstrumentHomeView: View {
                         .buttonStyle(.plain)
                         .accessibilityIdentifier("gomoku.eclipse.model.\(model.rawValue)")
                     }
-                    Text("模型版本代表训练/算法世代，不代表思考时间。当前原版 Swift 使用历史预算仅为兼容与评测；训练 Agent 的新检查点可指定自适应搜索，没有固定的时间或节点上限。")
+
+                    Text("模型代际与应用版本、思考预算彼此独立。当前原生 Astra/Sol 维持真实已加载的 2.0 身份；搜索器在训练 Agent 核准的预算内根据局面复杂度自适应收敛。")
                         .font(.caption2)
                         .foregroundColor(VeilTheme.secondaryText)
                         .padding(.top, 6)
@@ -444,9 +542,7 @@ struct InstrumentHomeView: View {
             enabled: canPlaceStone,
             eclipseThinking: showingSearch,
             actualSearchStartedAt: engine.searchStartedAt,
-            eclipseVisualizationEnabled: engine.eclipseVisualizationEnabled
-                && engine.developerTeachingMode
-                && engine.developerAuthorization.isAuthorized,
+            eclipseVisualizationEnabled: engine.eclipseVisualizationEnabled,
             eclipseTraceStore: engine.eclipseTraceStore,
             eclipseSessionID: engine.sessionID,
             eclipseBoardTurn: engine.state.moveCount,
@@ -454,21 +550,15 @@ struct InstrumentHomeView: View {
             eclipseTeachingReviewAvailable:
                 engine.thinkingHUDSnapshot().hasTeachingReview,
             eclipseTeachingCandidate: {
-                guard engine.developerTeachingMode,
-                      engine.developerAuthorization.isAuthorized,
-                      engine.eclipseVisualizationEnabled else { return nil }
+                guard engine.eclipseVisualizationEnabled else { return nil }
                 return engine.thinkingHUDSnapshot().visibleTeachingCandidate
             },
             eclipseTeachingRootRanks: {
-                guard engine.developerTeachingMode,
-                      engine.developerAuthorization.isAuthorized,
-                      engine.eclipseVisualizationEnabled else { return [] }
+                guard engine.eclipseVisualizationEnabled else { return [] }
                 return engine.thinkingHUDSnapshot().visibleTeachingRanks
             },
             eclipseTeachingPVPrefix: {
-                guard engine.developerTeachingMode,
-                      engine.developerAuthorization.isAuthorized,
-                      engine.eclipseVisualizationEnabled else { return [] }
+                guard engine.eclipseVisualizationEnabled else { return [] }
                 return engine.thinkingHUDSnapshot().visibleTeachingPVPrefix
             },
             onMove: { engine.play($0) }
@@ -557,14 +647,20 @@ struct InstrumentHomeView: View {
             Toggle(isOn: $engine.eclipseVisualizationEnabled) {
                 VStack(alignment: .leading, spacing: 2) {
                     Text("棋盘思考可视化").font(.caption.weight(.semibold))
-                    Text("仅授权教学可展示真实分支；正式对局不会公开候选。")
+                    Text("正式对局也可显示真实分支、已完成深度候选与主变；未提供的数据保持空白。")
                         .font(.caption2)
                         .foregroundColor(VeilTheme.secondaryText)
                 }
             }
             .tint(VeilTheme.gold)
-            .disabled(!engine.developerTeachingMode)
             .accessibilityIdentifier("gomoku.eclipse.live-trace.toggle")
+
+            Toggle("增强思考动画", isOn: Binding(
+                get: { thinkingAnimationStyle != "calm" },
+                set: { thinkingAnimationStyle = $0 ? "vivid" : "calm" }
+            ))
+            .tint(VeilTheme.gold)
+            .accessibilityIdentifier("gomoku.eclipse.animation.detail")
 
             HStack(spacing: 8) {
                 Image(systemName: "cpu").foregroundColor(VeilTheme.goldBright)

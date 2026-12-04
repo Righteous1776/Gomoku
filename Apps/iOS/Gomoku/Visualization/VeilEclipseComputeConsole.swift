@@ -9,6 +9,7 @@ struct VeilEclipseComputeConsole: View {
     let actualSearchStartedAt: Date?
     let liveMetrics: VeilEclipseTracePolicy.LiveMetrics?
     var compact: Bool = false
+    @AppStorage("gomoku.eclipse.thinking-animation.v1") private var animationStyle = "vivid"
 
     @ObservedObject private var appearance = VeilAppearanceController.shared
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
@@ -30,9 +31,9 @@ struct VeilEclipseComputeConsole: View {
                     .foregroundColor(active ? VeilTheme.goldBright : VeilTheme.tertiaryText)
                     .font(.system(size: compact ? 8 : 10, weight: .medium, design: .monospaced))
             }
-            if active, let startedAt = actualSearchStartedAt {
+            if active && animationStyle != "calm", let startedAt = actualSearchStartedAt {
                 TimelineView(.animation(
-                    minimumInterval: ProcessInfo.processInfo.isLowPowerModeEnabled ? 1.0 / 9.0 : 1.0 / 24.0,
+                    minimumInterval: ProcessInfo.processInfo.isLowPowerModeEnabled ? 1.0 / 12.0 : 1.0 / 30.0,
                     paused: reduceMotion
                 )) { timeline in
                     let elapsed = max(0, timeline.date.timeIntervalSince(startedAt))
@@ -48,23 +49,42 @@ struct VeilEclipseComputeConsole: View {
                         lowPower: lowPower
                     )
                     VStack(alignment: .leading, spacing: 0) {
-                        ForEach(0..<rows.count, id: \.self) { index in
-                            Text(rows[index].text)
-                                .font(.system(size: compact ? 8 : 10, weight: .medium, design: .monospaced))
-                                .foregroundColor(tone(rows[index].tone))
-                                .lineLimit(1)
-                                .minimumScaleFactor(0.8)
-                                .frame(height: lineHeight, alignment: .leading)
+                        HStack(alignment: .center, spacing: 2) {
+                            ForEach(0..<18, id: \.self) { bar in
+                                let wave = abs(sin(elapsed * 7.0
+                                    + Double(bar) * 0.72))
+                                Capsule()
+                                    .fill(bar.isMultiple(of: 3)
+                                        ? VeilTheme.goldBright : VeilTheme.paleMetal)
+                                    .opacity(0.35 + 0.55 * wave)
+                                    .frame(maxWidth: .infinity)
+                                    .frame(height: CGFloat(3.0 + 8.0 * wave))
+                            }
                         }
+                        .frame(height: 13)
+                        .padding(.bottom, 3)
+                        .accessibilityHidden(true)
+                        VStack(alignment: .leading, spacing: 0) {
+                            ForEach(0..<rows.count, id: \.self) { index in
+                                Text(rows[index].text)
+                                    .font(.system(size: compact ? 8 : 10,
+                                                  weight: .medium, design: .monospaced))
+                                    .foregroundColor(tone(rows[index].tone))
+                                    .lineLimit(1)
+                                    .minimumScaleFactor(0.8)
+                                    .frame(height: lineHeight, alignment: .leading)
+                            }
+                        }
+                        .offset(y: -CGFloat(position - floor(position)) * lineHeight)
                     }
-                    .offset(y: -CGFloat(position - floor(position)) * lineHeight)
                     .frame(maxWidth: .infinity, alignment: .leading)
-                    .frame(height: lineHeight * CGFloat(visibleCount), alignment: .top)
+                    .frame(height: lineHeight * CGFloat(visibleCount) + 16,
+                           alignment: .top)
                     .clipped()
                     .accessibilityHidden(true)
                 }
             } else {
-                Text("vis.idle ()")
+                Text(active ? "原生搜索进行中 · 等待实际计算结果" : "vis.idle ()")
                     .font(.system(size: compact ? 8 : 10, weight: .medium, design: .monospaced))
                     .foregroundColor(VeilTheme.secondaryText)
                     .frame(maxWidth: .infinity, alignment: .leading)
@@ -90,7 +110,7 @@ struct VeilEclipseComputeConsole: View {
         }
         .padding(compact ? 8 : 12)
         .frame(maxWidth: .infinity, alignment: .leading)
-        .frame(minHeight: compact ? 55 : 166)
+        .frame(minHeight: compact || animationStyle == "calm" ? 55 : 166)
         .background(
             RoundedRectangle(cornerRadius: appearance.isPlainline ? 2 : 10, style: .continuous)
                 .fill(Color.black.opacity(0.97))

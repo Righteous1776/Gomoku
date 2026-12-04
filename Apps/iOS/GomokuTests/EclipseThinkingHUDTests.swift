@@ -71,7 +71,7 @@ final class EclipseThinkingHUDTests: XCTestCase {
         XCTAssertEqual(reading.count, 999)
     }
 
-    func testTeachingRankListRejectsFormalAndMalformedCandidates() {
+    func testLiveRankListAllowsFormalAndRejectsMalformedCandidates() {
         var view = EclipseThinkingHUDSnapshot(
             searchID: UUID(), positionRevision: 9, context: .formal,
             isSearching: true, backend: "C++20 V2",
@@ -80,7 +80,7 @@ final class EclipseThinkingHUDTests: XCTestCase {
             visitedNodes: 4096, completedDepth: 1, stopReason: nil
         )
         view.nativeRootRanks = [111, 112, 113]
-        XCTAssertTrue(view.visibleTeachingRanks.isEmpty)
+        XCTAssertEqual(view.visibleTeachingRanks, [111, 112, 113])
         view = EclipseThinkingHUDSnapshot(
             searchID: UUID(), positionRevision: 9, context: .teaching,
             isSearching: true, backend: "C++20 V2",
@@ -218,7 +218,7 @@ final class EclipseThinkingHUDTests: XCTestCase {
         XCTAssertNil(tooEarly.averageNPS)
     }
 
-    func testCompletedRootCandidateNeverLeaksIntoFormalOrPostgameUI() {
+    func testCompletedRootCandidateIsVisibleDuringFormalSearch() {
         var formal = EclipseThinkingHUDSnapshot(
             searchID: UUID(), positionRevision: 12, context: .formal,
             isSearching: true, backend: "C++20 V2",
@@ -226,13 +226,31 @@ final class EclipseThinkingHUDTests: XCTestCase {
             computePolicySHA256: nil, elapsedMilliseconds: 2100,
             visitedNodes: 4800, completedDepth: 3, stopReason: nil
         )
-        formal.verifiedTeachingCandidate = 112 // malicious fixture
+        formal.verifiedTeachingCandidate = 112
         formal.nativeRootRanks = [112, 113, 98]
         formal.nativePVPrefix = [112, 113]
         formal.nativePVDepth = 3
+        XCTAssertEqual(formal.visibleTeachingCandidate, 112)
+        XCTAssertEqual(formal.visibleTeachingRanks, [112, 113, 98])
+        XCTAssertEqual(formal.visibleTeachingPVPrefix, [112, 113])
+        formal.verifiedTeachingCandidate = 225
         XCTAssertNil(formal.visibleTeachingCandidate)
-        XCTAssertTrue(formal.visibleTeachingRanks.isEmpty)
-        XCTAssertTrue(formal.visibleTeachingPVPrefix.isEmpty)
+
+        var postgame = EclipseThinkingHUDSnapshot(
+            searchID: UUID(), positionRevision: 12, context: .postgame,
+            isSearching: false, backend: "C++20 V2",
+            executedModel: "2.0 Astra", checkpointSHA256: nil,
+            computePolicySHA256: nil, elapsedMilliseconds: 2100,
+            visitedNodes: 4800, completedDepth: 3, stopReason: nil
+        )
+        postgame.hasTeachingReview = true
+        postgame.verifiedTeachingCandidate = 112
+        postgame.nativeRootRanks = [112, 113]
+        postgame.nativePVPrefix = [112, 113]
+        postgame.nativePVDepth = 3
+        XCTAssertNil(postgame.visibleTeachingCandidate)
+        XCTAssertTrue(postgame.visibleTeachingRanks.isEmpty)
+        XCTAssertTrue(postgame.visibleTeachingPVPrefix.isEmpty)
 
         var teaching = EclipseThinkingHUDSnapshot(
             searchID: UUID(), positionRevision: 12, context: .teaching,
@@ -266,14 +284,14 @@ final class EclipseThinkingHUDTests: XCTestCase {
         XCTAssertNil(teaching.visibleTeachingCandidate)
     }
 
-    func testFormalCompetitionCannotLeakUncommittedCandidates() {
-        XCTAssertFalse(
+    func testFormalSearchAllowsVerifiedCandidatesButPostgameDoesNot() {
+        XCTAssertTrue(
             EclipseThinkingHUDSnapshot.Context.formal.permitsUncommittedCandidates
         )
         XCTAssertTrue(
             EclipseThinkingHUDSnapshot.Context.teaching.permitsUncommittedCandidates
         )
-        XCTAssertTrue(
+        XCTAssertFalse(
             EclipseThinkingHUDSnapshot.Context.postgame.permitsUncommittedCandidates
         )
     }
