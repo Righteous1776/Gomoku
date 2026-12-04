@@ -17,7 +17,7 @@ struct EclipseCppLiveSearchReading: Equatable {
     let running: Bool
     let nodes: Int
     let completedDepth: Int?
-    let bestMoveForAuthorizedReview: Int?
+    let bestCompletedMove: Int?
 }
 
 final class EclipseCppProductionAdapter: @unchecked Sendable {
@@ -204,7 +204,7 @@ final class EclipseCppProductionAdapter: @unchecked Sendable {
             nodes: Int(clamping: reading.visited_nodes),
             completedDepth: reading.completed_depth > 0
                 ? Int(reading.completed_depth) : nil,
-            bestMoveForAuthorizedReview: (0..<225).contains(Int(reading.best_move))
+            bestCompletedMove: (0..<225).contains(Int(reading.best_move))
                 ? Int(reading.best_move) : nil
         )
     }

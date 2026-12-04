@@ -542,9 +542,7 @@ struct InstrumentHomeView: View {
             enabled: canPlaceStone,
             eclipseThinking: showingSearch,
             actualSearchStartedAt: engine.searchStartedAt,
-            eclipseVisualizationEnabled: engine.eclipseVisualizationEnabled
-                && engine.developerTeachingMode
-                && engine.developerAuthorization.isAuthorized,
+            eclipseVisualizationEnabled: engine.eclipseVisualizationEnabled,
             eclipseTraceStore: engine.eclipseTraceStore,
             eclipseSessionID: engine.sessionID,
             eclipseBoardTurn: engine.state.moveCount,
@@ -552,21 +550,15 @@ struct InstrumentHomeView: View {
             eclipseTeachingReviewAvailable:
                 engine.thinkingHUDSnapshot().hasTeachingReview,
             eclipseTeachingCandidate: {
-                guard engine.developerTeachingMode,
-                      engine.developerAuthorization.isAuthorized,
-                      engine.eclipseVisualizationEnabled else { return nil }
+                guard engine.eclipseVisualizationEnabled else { return nil }
                 return engine.thinkingHUDSnapshot().visibleTeachingCandidate
             },
             eclipseTeachingRootRanks: {
-                guard engine.developerTeachingMode,
-                      engine.developerAuthorization.isAuthorized,
-                      engine.eclipseVisualizationEnabled else { return [] }
+                guard engine.eclipseVisualizationEnabled else { return [] }
                 return engine.thinkingHUDSnapshot().visibleTeachingRanks
             },
             eclipseTeachingPVPrefix: {
-                guard engine.developerTeachingMode,
-                      engine.developerAuthorization.isAuthorized,
-                      engine.eclipseVisualizationEnabled else { return [] }
+                guard engine.eclipseVisualizationEnabled else { return [] }
                 return engine.thinkingHUDSnapshot().visibleTeachingPVPrefix
             },
             onMove: { engine.play($0) }
@@ -655,13 +647,12 @@ struct InstrumentHomeView: View {
             Toggle(isOn: $engine.eclipseVisualizationEnabled) {
                 VStack(alignment: .leading, spacing: 2) {
                     Text("棋盘思考可视化").font(.caption.weight(.semibold))
-                    Text("仅授权教学可展示真实分支；正式对局不会公开候选。")
+                    Text("正式对局也可显示真实分支、已完成深度候选与主变；未提供的数据保持空白。")
                         .font(.caption2)
                         .foregroundColor(VeilTheme.secondaryText)
                 }
             }
             .tint(VeilTheme.gold)
-            .disabled(!engine.developerTeachingMode)
             .accessibilityIdentifier("gomoku.eclipse.live-trace.toggle")
 
             Toggle("增强思考动画", isOn: Binding(

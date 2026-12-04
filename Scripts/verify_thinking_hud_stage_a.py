@@ -30,10 +30,14 @@ def verify():
     assert "engine.thinkingHUDSnapshot()" in hud
     assert "completedDepth.map" in hud and "visitedNodes.map" in hud
     assert "未提供" in hud
-    assert "正式对局：落子前禁止显示" in hud
-    assert "&& engine.developerTeachingMode" in home
-    assert ".disabled(!engine.developerTeachingMode)" in home
-    assert "if eclipseVisualizationEnabled && developerTeachingMode," in controller
+    assert "正式对局：展示当前搜索真实提供的候选与主变" in hud
+    assert "if expanded && engine.developerTeachingMode" in hud
+    assert "engine.developerAuthorization.isAuthorized" in hud
+    assert ".disabled(!engine.developerTeachingMode)" not in home
+    assert "if eclipseVisualizationEnabled," in controller
+    assert 'forKey: "gomoku.eclipse.live-trace") as? Bool ?? true' in controller
+    assert "eclipseVisualizationEnabled: engine.eclipseVisualizationEnabled" in home
+    assert "guard engine.eclipseVisualizationEnabled else" in home
     assert "候选评分、热力图、PV" in hud
     assert "withAnimation" not in hud
     assert "Canvas(" not in hud
@@ -41,7 +45,7 @@ def verify():
 
     assert "static let version = 1" in state
     assert "var permitsUncommittedCandidates" in state
-    assert "self != .formal" in state
+    assert "self != .postgame" in state
     assert "Int32(EG_SEARCH_REASON_TIME_LIMIT)" in state
     assert "elapsedMilliseconds >= 500" in state
 

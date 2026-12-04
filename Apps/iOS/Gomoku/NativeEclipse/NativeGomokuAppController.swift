@@ -71,7 +71,8 @@ final class NativeGomokuAppController: ObservableObject {
         didSet { UserDefaults.standard.set(selfPlayLearningEnabled, forKey: "gomoku.eclipse.selfplay-feedback") }
     }
 
-    @Published var eclipseVisualizationEnabled = UserDefaults.standard.bool(forKey: "gomoku.eclipse.live-trace") {
+    @Published var eclipseVisualizationEnabled = UserDefaults.standard.object(
+        forKey: "gomoku.eclipse.live-trace") as? Bool ?? true {
         didSet {
             UserDefaults.standard.set(eclipseVisualizationEnabled, forKey: "gomoku.eclipse.live-trace")
             if !eclipseVisualizationEnabled { eclipseTraceStore.clear() }
@@ -320,15 +321,14 @@ final class NativeGomokuAppController: ObservableObject {
         snapshot.hasTeachingReview = teachingReview
         snapshot.adaptiveEvidence = live ? nil : lastAdaptiveSearchEvidence
         // The native engine may publish a best move for a FULLY completed
-        // iteration. Only authenticated developer teaching may observe it.
-        // Formally played matches do not store this move in the HUD.
-        if (live || teachingReview) && context == .teaching && nativeRun,
-           let candidate = nativeLive?.bestMoveForAuthorizedReview,
+        // iteration. Live matches and teaching both render this real evidence.
+        if (live || teachingReview) && nativeRun,
+           let candidate = nativeLive?.bestCompletedMove,
            nativeLive?.completedDepth != nil,
            state.value(at: candidate) == 0 {
             snapshot.verifiedTeachingCandidate = candidate
         }
-        if (live || teachingReview) && context == .teaching && nativeRun,
+        if (live || teachingReview) && nativeRun,
            let serial = nativeLive?.searchSerial,
            let ranks = activeCppSearch?.liveRankedRootMoves(),
            ranks.serial == serial {
@@ -338,12 +338,12 @@ final class NativeGomokuAppController: ObservableObject {
                 state.value(at: $0) == 0
             }
         }
-        if (live || teachingReview) && context == .teaching && nativeRun,
+        if (live || teachingReview) && nativeRun,
            let serial = nativeLive?.searchSerial,
            let nativePV = activeCppSearch?.livePVPrefix(),
            nativePV.serial == serial,
            nativePV.depth == nativeLive?.completedDepth,
-           nativePV.moves.first == nativeLive?.bestMoveForAuthorizedReview {
+           nativePV.moves.first == nativeLive?.bestCompletedMove {
             // Replay every actual TT-sourced move with alternating player
             // identity and original freestyle win/terminal rules. Never
             // render a PV that collides, skips a turn or crosses game end.
@@ -844,7 +844,7 @@ final class NativeGomokuAppController: ObservableObject {
             _ = metricSink.record(trace, token: metricToken)
         }
         let observer: (@Sendable ([Int], Int) -> Void)?
-        if eclipseVisualizationEnabled && developerTeachingMode,
+        if eclipseVisualizationEnabled,
            let traceToken = traceStore.begin(sessionID: sessionID, board: boardAtStart) {
             observer = { indices, nodes in
                 _ = traceStore.record(indices, nodes: nodes, token: traceToken)

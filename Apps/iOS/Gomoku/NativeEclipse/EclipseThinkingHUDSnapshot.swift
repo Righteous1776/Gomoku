@@ -1,8 +1,9 @@
 import Foundation
 
 /// Read-only, versioned presentation projection of measurements returned
-/// by the active ECLIPSE engine. Never holds hypothetical moves or private
-/// training positions. A nil measurement means unsupported, NOT zero.
+/// by the active ECLIPSE engine. A live snapshot may hold validated search
+/// branches; it never persists them or private training positions. A nil
+/// measurement means unsupported, NOT zero.
 struct EclipseThinkingHUDSnapshot: Equatable {
     static let version = 1
 
@@ -11,10 +12,10 @@ struct EclipseThinkingHUDSnapshot: Equatable {
         case teaching
         case postgame
 
-        /// Future PV and tactical overlays must pass this check.
-        /// Formal competition cannot leak AI candidates while thinking.
+        /// Live games and authorized teaching can show verified search evidence.
+        /// A finished game has no current search position to visualize.
         var permitsUncommittedCandidates: Bool {
-            self != .formal
+            self != .postgame
         }
     }
 
@@ -35,11 +36,8 @@ struct EclipseThinkingHUDSnapshot: Equatable {
     /// Actual best move of a COMPLETED native depth, not a proven win.
     /// Never populated from speculative or partially searched root branches.
     var verifiedTeachingCandidate: Int? = nil
-    /// Actual ranked C++ root shortlist, truncated to 16. Only authorized
-    /// teaching may render it and the board controller rechecks legality.
-    /// Set only for an analysis of this exact unchanged teaching position.
-    /// Its native engine snapshot has finished and remains reviewable until
-    /// the board, model or developer authorization changes.
+    /// Actual ranked C++ root shortlist, truncated to 16. The controller
+    /// rechecks legality and the exact active position before rendering.
     var hasTeachingReview: Bool = false
     /// A completed V3 search's real convergence and compute-cost evidence;
     /// hidden until the move finishes or authorized teaching review begins.
@@ -50,8 +48,13 @@ struct EclipseThinkingHUDSnapshot: Equatable {
     var nativePVPrefix: [Int] = []
     var nativePVDepth: Int? = nil
 
+    private var permitsCurrentPositionVisualization: Bool {
+        context.permitsUncommittedCandidates
+            && (isSearching || (context == .teaching && hasTeachingReview))
+    }
+
     var visibleTeachingPVPrefix: [Int] {
-        guard context == .teaching, (isSearching || hasTeachingReview),
+        guard permitsCurrentPositionVisualization,
               let depth = nativePVDepth, depth > 0,
               !nativePVPrefix.isEmpty,
               nativePVPrefix.count <= depth,
@@ -60,7 +63,7 @@ struct EclipseThinkingHUDSnapshot: Equatable {
     }
 
     var visibleTeachingRanks: [Int] {
-        guard context == .teaching, (isSearching || hasTeachingReview),
+        guard permitsCurrentPositionVisualization,
               !nativeRootRanks.isEmpty,
               nativeRootRanks.count <= 16,
               Set(nativeRootRanks).count == nativeRootRanks.count,
@@ -69,10 +72,9 @@ struct EclipseThinkingHUDSnapshot: Equatable {
         return nativeRootRanks
     }
 
-    /// Defense in depth: a formal-game caller cannot accidentally reveal an
-    /// unplayed move even if an invalid fixture sets the underlying field.
+    /// A candidate requires a completed native depth on the current position.
     var visibleTeachingCandidate: Int? {
-        guard context == .teaching, (isSearching || hasTeachingReview),
+        guard permitsCurrentPositionVisualization,
               let index = verifiedTeachingCandidate,
               (0..<225).contains(index), (completedDepth ?? 0) > 0 else {
             return nil

@@ -2,13 +2,13 @@ import SwiftUI
 import Foundation
 
 /// Stage A / Issue #50. A read-only footer INSIDE the original VeilLink
-/// runtime instrument card. No duplicate gauge, no new board overlay.
+/// runtime instrument card. The shared board renders verified live evidence.
 /// Real C++ V2 gives complete depth/nodes only AFTER the call returns;
 /// missing fields remain nil. The old decorative VISUAL STREAM is not
 /// used as a source of telemetry.
 struct EclipseThinkingHUDView: View {
     @ObservedObject var engine: NativeGomokuAppController
-    @AppStorage("gomoku.eclipse.hud.detail.v1") private var detailRaw = "compact"
+    @AppStorage("gomoku.eclipse.hud.detail.v1") private var detailRaw = "professional"
     @State private var expanded = true
     @Environment(\.scenePhase) private var scenePhase
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
@@ -142,16 +142,14 @@ struct EclipseThinkingHUDView: View {
                                     .foregroundColor(VeilTheme.secondaryText)
                             }
                             Text(snapshot.context == .formal
-                                 ? "正式对局：落子前禁止显示 AI 候选、PV 与必防点。"
+                                 ? "正式对局：展示当前搜索真实提供的候选与主变；最终落点以完成的引擎结果为准。"
                                  : snapshot.context == .teaching
                                    ? "授权教学：仅展示真实原生证据；尚无对应数据时不会生成模拟内容。"
                                    : "赛后复盘：没有可验证 PV 时不显示假设路线。")
                                 .font(.caption2)
                                 .foregroundColor(VeilTheme.secondaryText)
                                 .fixedSize(horizontal: false, vertical: true)
-                            Text(snapshot.context == .formal
-                                 ? "候选评分、热力图、PV、威胁证明：正式对局不披露未落子信息。"
-                                 : snapshot.visibleTeachingRanks.isEmpty
+                            Text(snapshot.visibleTeachingRanks.isEmpty
                                    && snapshot.visibleTeachingPVPrefix.isEmpty
                                    ? "候选评分、热力图、PV、威胁证明：本步未获得可核验的原生数据。"
                                    : "候选评分、热力图、PV：原生候选排序和合法前缀可用；原始评分、校准胜率及威胁证明未提供。")

@@ -165,10 +165,10 @@ struct GomokuBoardView: View {
     var eclipseSessionID = ""
     var eclipseBoardTurn = 0
     var eclipseMatchPlaying = true
-    /// Optional real C++ completed-depth candidate provider. Only the
-    /// developer-authorized teaching path supplies a non-nil value.
-    /// Keep native rank/PV review visible after the read-only teaching
-    /// analysis completes, until the board or authorization changes.
+    /// Optional real C++ completed-depth candidate provider for live play
+    /// and read-only teaching analysis.
+    /// Keep native rank/PV review visible after read-only teaching analysis.
+    /// Formal games display the same real evidence only while searching.
     var eclipseTeachingReviewAvailable = false
     var eclipseTeachingCandidate: (() -> Int?)? = nil
     var eclipseTeachingRootRanks: (() -> [Int])? = nil
@@ -204,8 +204,8 @@ struct GomokuBoardView: View {
                             .frame(width: side, height: side)
                     }
 
-                    // Purely decorative; has NO board data/search scores and
-                    // cannot intercept touches or provide a move recommendation.
+                    // Validated branches from the active search. Hypothetical
+                    // stones cannot intercept touches or become played moves.
                     if eclipseThinking && eclipseVisualizationEnabled,
                        let eclipseTraceStore {
                         VeilEclipseBoardThoughtField(
@@ -301,10 +301,8 @@ struct GomokuBoardView: View {
                         .accessibilityHidden(true)
                     }
 
-                    // Lightweight, NON-interactive teaching hint on the
-                    // original wood board. The formal match never enables
-                    // this provider. Do not invent a best move when C++ has
-                    // not completed one full depth.
+                    // Native completed-depth candidate on the original board.
+                    // Do not invent a best move before one full depth finishes.
                     if (eclipseThinking || eclipseTeachingReviewAvailable)
                        && eclipseVisualizationEnabled,
                        let candidateProvider = eclipseTeachingCandidate {
@@ -325,7 +323,7 @@ struct GomokuBoardView: View {
                                     )
                                     .frame(width: step * 0.9, height: step * 0.9)
                                     .position(point)
-                                    .accessibilityLabel("教学：完整搜索深度的最佳候选落点")
+                                    .accessibilityLabel("真实搜索：已完成深度的当前最佳候选，尚未落子")
                             }
                         }
                         .allowsHitTesting(false)

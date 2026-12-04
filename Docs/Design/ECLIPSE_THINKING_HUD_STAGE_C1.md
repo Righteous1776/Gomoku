@@ -1,5 +1,9 @@
 # ECLIPSE Thinking HUD — Stage C1 verified candidate
 
+> 2026-12-04 update: the teaching-only fairness gate described below was
+> removed. Verified completed-depth candidates can now be shown during a live
+> formal search. Position, depth and legality checks still apply.
+
 Parent: Draft PR #52 / Issue #50. This is **not** Stage C full completion.
 
 ## Actual data
