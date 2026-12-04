@@ -157,12 +157,13 @@ struct InstrumentHomeView: View {
                 columns: [GridItem(.adaptive(minimum: 84), spacing: 8)],
                 spacing: 8
             ) {
-                statusMetric("引擎", engine.lastExecutionBackend
-                    ?? (engine.trainerControlsCompute
-                        ? "C++ V2 / 待核验" : "Swift / 历史兼容"))
+                statusMetric("引擎", engine.activeThinkingRun?.backend
+                    ?? engine.lastExecutionBackend
+                    ?? engine.selectedModel.backendDescription)
                 statusMetric("联网", "不需要")
                 statusMetric("耗时", engine.lastDecisionMilliseconds.map { "\($0)ms" } ?? "—")
             }
+            matchMoment
             if let executed = engine.lastExecutedModel {
                 Text("上一手：\(executed.name) · \(engine.lastExecutionBackend ?? "Swift")")
                     .font(.caption2.monospacedDigit())
@@ -189,6 +190,68 @@ struct InstrumentHomeView: View {
         }
         .veilCard(emphasized: true)
         .accessibilityIdentifier("gomoku.instrument.status")
+    }
+
+    private var matchMoment: some View {
+        let moment = currentMatchMoment
+        return HStack(alignment: .top, spacing: 9) {
+            Image(systemName: moment.icon)
+                .font(.subheadline.weight(.semibold))
+                .foregroundColor(VeilTheme.goldBright)
+                .frame(width: 22)
+            VStack(alignment: .leading, spacing: 4) {
+                Text(moment.title)
+                    .font(.caption.weight(.semibold))
+                    .foregroundColor(VeilTheme.text)
+                Text(moment.detail)
+                    .font(.caption2)
+                    .foregroundColor(VeilTheme.secondaryText)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+            Spacer(minLength: 0)
+            if engine.status != 0 {
+                Button("回看") { showsEclipseTrace = true }
+                    .font(.caption.weight(.semibold))
+                    .buttonStyle(.plain)
+                    .foregroundColor(VeilTheme.goldBright)
+                    .accessibilityIdentifier("gomoku.match.moment.review")
+            }
+        }
+        .padding(9)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .background(VeilTheme.subtleFill,
+                    in: RoundedRectangle(cornerRadius: 9, style: .continuous))
+        .accessibilityElement(children: .contain)
+        .accessibilityIdentifier("gomoku.match.moment")
+    }
+
+    private var currentMatchMoment: (title: String, detail: String, icon: String) {
+        if engine.status == 3 {
+            return ("势均力敌，平局。", "点 ECLIPSE 卡片回看这局，下一局再试一种走法。", "equal.circle")
+        }
+        if engine.status != 0 {
+            if engine.status == engine.humanColor {
+                return ("这局你赢了！", "点 ECLIPSE 卡片回看关键几手，记住自己的好棋。", "sparkles")
+            }
+            return ("这局有点难。", "回看最后几手，再找找可以提前防守的位置。", "arrow.uturn.backward.circle")
+        }
+        if engine.developerTeachingMode {
+            return ("教学局面已就绪", "可查看真实搜索数据，也可以点棋盘交叉点演示。", "lightbulb")
+        }
+        if engine.isThinking {
+            return ("ECLIPSE 正在接招", "\(engine.selectedModel.name) 正在搜索第 \(engine.state.moveCount + 1) 手；下方显示实际计算数据。", "bolt.heart")
+        }
+        if !canPlaceStone {
+            return ("等待 ECLIPSE 落子", "如果搜索遇到问题，状态卡片会显示原因；你可以重开或切换模型。", "hourglass")
+        }
+        if engine.state.moveCount == 0 {
+            return ("轮到你开局", "点棋盘交叉点落子；中部通常留有更多延伸方向。", "hand.point.up.left")
+        }
+        if let index = engine.state.lastMove {
+            let move = "第 \(index / 15 + 1) 行、第 \(index % 15 + 1) 列"
+            return ("轮到你了", "对手刚落在\(move)。先看看有没有必须应对的连四。", "eye")
+        }
+        return ("轮到你了", "先确认是否需要防守，再寻找自己的连线。", "eye")
     }
 
     // Same three-cell readout typography and surface as VeilLink game UI.
