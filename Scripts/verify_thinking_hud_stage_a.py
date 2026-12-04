@@ -51,7 +51,8 @@ def verify():
     assert "activeThinkingRun = nil" in controller
     assert "EclipseCppProductionAdapter.make(" in controller
     assert "let usingCpp = cppRuntime != nil && verifiedTrainer != nil" in controller
-    assert "checkpointSHA256: usingCpp ? verifiedTrainer?.checkpointSHA256 : nil" in controller
+    assert "checkpointSHA256: usingFusion ? fusionRuntime?.loadedSHA256" in controller
+    assert "usingCpp ? verifiedTrainer?.checkpointSHA256 : nil" in controller
     assert "verifiedTrainer?.computePolicy.sha256" in controller
     assert "GomokuLearningRepertoire.build(" in controller
     assert "run.search.reason" in adapter
