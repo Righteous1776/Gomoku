@@ -68,6 +68,17 @@ struct InstrumentHomeView: View {
                         .buttonStyle(.plain)
                         .accessibilityIdentifier("gomoku.eclipse.measured-instruments.toggle")
                         .accessibilityValue(showsMeasuredInstruments ? "已展开" : "已折叠")
+                        // Keep the analysis action above the variable-height instruments,
+                        // reachable even when the runtime card expands.
+                        Button {
+                            showsEclipseTrace = true
+                        } label: {
+                            Label("完整分析", systemImage: "arrow.up.right.square")
+                                .font(.caption.weight(.medium))
+                                .foregroundColor(VeilTheme.goldBright)
+                        }
+                        .buttonStyle(.plain)
+                        .accessibilityIdentifier("gomoku.eclipse.visualization.open-analysis")
                         if showsMeasuredInstruments {
                             VeilEclipseRuntimeInstruments(
                                 running: showingSearch,
@@ -363,16 +374,6 @@ struct InstrumentHomeView: View {
                 }
                 .tint(VeilTheme.gold)
                 .accessibilityIdentifier("gomoku.eclipse.visualization.quick-toggle")
-                Spacer(minLength: 0)
-                Button {
-                    showsEclipseTrace = true
-                } label: {
-                    Label("完整分析", systemImage: "arrow.up.right.square")
-                        .font(.caption.weight(.medium))
-                        .foregroundColor(VeilTheme.goldBright)
-                }
-                .buttonStyle(.plain)
-                .accessibilityIdentifier("gomoku.eclipse.visualization.open-analysis")
             }
         }
         .padding(.horizontal, 12)
